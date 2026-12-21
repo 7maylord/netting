@@ -10,10 +10,11 @@ Netting is a private trade network on BNB Smart Chain testnet, built with Zama F
 
 ## Status
 
-Smart contracts written and tested locally (`contracts/`). Not deployed to testnet yet. The bot and the web app are not written yet.
+Smart contracts written and tested locally (`contracts/`). Not deployed to testnet yet. The web app (`frontend/`) runs in Demo mode until the contract addresses are set; see [frontend/README.md](frontend/README.md). The clearing bot is not written yet.
 
 ```sh
 cd contracts && pnpm install && forge test
+cd frontend && pnpm install && pnpm dev
 ```
 
 ## Documents
