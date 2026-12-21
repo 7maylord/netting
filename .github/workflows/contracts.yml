@@ -22,6 +22,8 @@ jobs:
         with:
           node-version: 22
       - uses: foundry-rs/foundry-toolchain@v1
+      # forge-std comes from GitHub; fetch it over HTTPS (the runner has no SSH key).
+      - run: git config --global url."https://github.com/".insteadOf "git@github.com:"
       - run: pnpm install --frozen-lockfile
       - run: forge fmt --check
       - run: forge test -vv
