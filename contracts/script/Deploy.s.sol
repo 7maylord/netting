@@ -37,6 +37,8 @@ contract Deploy is Script {
 
         string memory json = "deployment";
         vm.serializeUint(json, "chainId", block.chainid);
+        // at or before the real deploy block: set NEXT_PUBLIC_DEPLOY_BLOCK to it (PeerSet scan start)
+        vm.serializeUint(json, "deployBlock", block.number);
         vm.serializeAddress(json, "payToken", token);
         vm.serializeAddress(json, "netting", netting);
         string memory out = vm.serializeAddress(json, "groupBuy", groupBuy);
