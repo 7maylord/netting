@@ -29,5 +29,6 @@ export async function readGraph() {
     const [creditor, debtor, dueDate, status, poolId] = h as readonly [Address, Address, bigint, number, number];
     return { id: i + 1, creditor, debtor, dueDate: Number(dueDate), status: status as InvoiceStatus, poolId, viewers: [] };
   });
-  return { invoices, trust: await peers(await pc.getBlockNumber()) };
+  const { trust, complete } = await peers(await pc.getBlockNumber());
+  return { invoices, trust, peersComplete: complete };
 }

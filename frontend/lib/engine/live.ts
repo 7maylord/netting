@@ -109,7 +109,7 @@ export class LiveEngine implements Engine {
       });
     }
 
-    const trust = await this.peers(block.number);
+    const { trust, complete } = await this.peers(block.number);
     // The caller's own row, read directly: exact even if the event index is short of history, so
     // turning clearing off revokes all of it. Every firm on any invoice or pool is checked; a peer
     // on no invoice cannot be in a loop, so it does not matter.
@@ -123,7 +123,7 @@ export class LiveEngine implements Engine {
       trust[lc(me)] = trustFrom(mine, flags)[lc(me)] ?? [];
     }
 
-    return { invoices, pools, trust, cycles: await this.cycles(block.number), now: Number(block.timestamp) };
+    return { invoices, pools, trust, peersStale: !complete, cycles: await this.cycles(block.number), now: Number(block.timestamp) };
   }
 
   /** CycleCleared events, read in chunks (public RPCs limit log ranges). Fails soft to []. */

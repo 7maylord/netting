@@ -45,6 +45,7 @@ export type Snapshot = {
   invoices: Invoice[];
   pools: Pool[];
   trust: Record<string, string[]>; // lowercased firm -> lowercased peers it accepts in a loop
+  peersStale?: boolean; // the PeerSet index could not catch up: loops may be missing or revert
   cycles: Cycle[];
   now: number; // unix seconds (sim clock or chain time)
 };

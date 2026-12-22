@@ -150,6 +150,13 @@ export default function Concord() {
               )}
             </div>
 
+            {snap.peersStale && (
+              <p className="small muted" role="status" style={{ margin: 0 }}>
+                Clearing peers could not be fully read from the chain, so some loops may be missing or may fail. The contract still checks
+                every loop. Refresh to retry.
+              </p>
+            )}
+
             {blocked.length > 0 && (
               <div className="panel">
                 <h3>Waiting for consent</h3>
