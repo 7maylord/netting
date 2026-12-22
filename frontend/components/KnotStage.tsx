@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { naira } from "@/lib/format";
+import { money } from "@/lib/format";
 
 /**
  * The hero. Three firms owe each other in a loop. Trace the loop with your finger or
@@ -195,7 +195,7 @@ export default function KnotStage({ onCleared }: { onCleared?: () => void }) {
               <rect className="amount-bg" x={-62} y={-17} width={124} height={34} rx={9} />
               {open ? (
                 <text className="amount" y={5}>
-                  {amounts[i] === 0n ? "paid off" : naira(amounts[i], true)}
+                  {amounts[i] === 0n ? "paid off" : money(amounts[i], true)}
                 </text>
               ) : (
                 <g>

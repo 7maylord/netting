@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import InvoiceStrip from "@/components/InvoiceStrip";
 import { NeedMe, PageHead } from "@/components/Page";
-import { naira, same } from "@/lib/format";
+import { money, same } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { InvoiceStatus } from "@/lib/types";
 
@@ -88,7 +88,7 @@ export default function LedgerPage() {
           <section className="janus-face recv" aria-label="Owed to you">
             <header>
               <h3>Owed to you</h3>
-              <span className="mono small muted">{owed === null ? "sealed" : naira(owed)}</span>
+              <span className="mono small muted">{owed === null ? "sealed" : money(owed)}</span>
             </header>
             {recv.length ? recv.map((i) => <InvoiceStrip key={i.id} inv={i} side="recv" />) : <div className="empty">No firm owes you yet. Bill one.</div>}
           </section>
@@ -111,7 +111,7 @@ export default function LedgerPage() {
                   <br />
                   <b className="mono" style={{ color: net >= 0n ? "var(--moss)" : "var(--madder-hi)" }}>
                     {net >= 0n ? "+" : "−"}
-                    {naira(net >= 0n ? net : -net, true)}
+                    {money(net >= 0n ? net : -net, true)}
                   </b>
                 </>
               )}
@@ -120,7 +120,7 @@ export default function LedgerPage() {
           <section className="janus-face pay" aria-label="You owe">
             <header>
               <h3>You owe</h3>
-              <span className="mono small muted">{owing === null ? "sealed" : naira(owing)}</span>
+              <span className="mono small muted">{owing === null ? "sealed" : money(owing)}</span>
             </header>
             {pay.length ? pay.map((i) => <InvoiceStrip key={i.id} inv={i} side="pay" />) : <div className="empty">You owe nobody on Netting.</div>}
           </section>

@@ -1,4 +1,5 @@
 import { TOKEN_SYMBOL } from "./env";
+import { BASE, convert, curSign, shownCur } from "./fx";
 
 export const DECIMALS = 6n;
 const ONE = 10n ** DECIMALS;
@@ -15,15 +16,20 @@ export function fromUnits(v: bigint): number {
   return Number(v / ONE) + Number(v % ONE) / 1e6;
 }
 
-/** ₦4,000,000 or ₦4.2m when short. */
-export function naira(v: bigint, short = false): string {
-  const n = fromUnits(v);
+/**
+ * A token amount in the shown currency: $4,000 / ₦4,000,000, or $4k / ₦4.2m when short.
+ * "≈" marks a value converted at the live rate (see lib/fx.ts).
+ */
+export function money(v: bigint, short = false): string {
+  const c = shownCur();
+  const n = convert(fromUnits(v));
+  const p = (c === BASE ? "" : "≈") + curSign(c);
   if (short) {
-    if (n >= 1e9) return `₦${trim(n / 1e9)}bn`;
-    if (n >= 1e6) return `₦${trim(n / 1e6)}m`;
-    if (n >= 1e3) return `₦${trim(n / 1e3)}k`;
+    if (n >= 1e9) return `${p}${trim(n / 1e9)}bn`;
+    if (n >= 1e6) return `${p}${trim(n / 1e6)}m`;
+    if (n >= 1e3) return `${p}${trim(n / 1e3)}k`;
   }
-  return `₦${n.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+  return `${p}${n.toLocaleString(c === "NGN" ? "en-NG" : "en-US", { maximumFractionDigits: 2 })}`;
 }
 
 const trim = (n: number) => (Math.round(n * 100) / 100).toString();

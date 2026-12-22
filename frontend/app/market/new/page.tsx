@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { NeedMe, PageHead } from "@/components/Page";
 import PressSeal from "@/components/PressSeal";
-import { naira, toUnits } from "@/lib/format";
+import { money, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
 
 type Row = { qty: string; price: string };
@@ -36,7 +36,7 @@ export default function NewPool() {
   if (!product.trim()) problems.push("Name the product.");
   if (parsed.some((t) => !t || t.minQty <= 0n || t.unitPrice <= 0n)) problems.push("Each tier needs a quantity and a price above zero.");
   if (parsed.some((t) => t && t.minQty > 1_000_000n)) problems.push("A tier quantity can be at most 1,000,000.");
-  if (parsed.some((t) => t && t.unitPrice > 1_000_000_000_000n)) problems.push("A unit price can be at most ₦1,000,000.");
+  if (parsed.some((t) => t && t.unitPrice > 1_000_000_000_000n)) problems.push(`A unit price can be at most 1,000,000 ${sym}.`);
   parsed.forEach((t, i) => {
     if (i > 0 && t && parsed[i - 1] && t.minQty <= parsed[i - 1]!.minQty) problems.push(`Tier ${i + 1} must need more units than tier ${i}.`);
     if (i > 0 && t && parsed[i - 1] && t.unitPrice >= parsed[i - 1]!.unitPrice) problems.push(`Tier ${i + 1} must be cheaper per unit than tier ${i}.`);
@@ -103,10 +103,10 @@ export default function NewPool() {
                   <input
                     className="input"
                     inputMode="decimal"
-                    aria-label={`Tier ${i + 1} unit price in naira`}
+                    aria-label={`Tier ${i + 1} unit price in ${sym}`}
                     value={r.price}
                     onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))}
-                    placeholder="₦ per unit"
+                    placeholder={`${sym} per unit`}
                   />
                   {rows.length > 1 && (
                     <button className="btn ghost small" type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove tier ${i + 1}`}>
@@ -148,7 +148,7 @@ export default function NewPool() {
                       <i style={{ ["--w" as string]: `${30 + i * 30}%` }} />
                     </span>
                     <b className="mono small">
-                      {naira(t.unitPrice)} <span className="muted">/{unit || "unit"}</span>
+                      {money(t.unitPrice)} <span className="muted">/{unit || "unit"}</span>
                     </b>
                   </div>
                 ) : null,

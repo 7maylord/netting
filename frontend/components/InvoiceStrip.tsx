@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Invoice } from "@/lib/types";
 import { STATUS_NAME } from "@/lib/types";
-import { dateOf, naira, relDays } from "@/lib/format";
+import { dateOf, money, relDays } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { Who } from "./Bead";
 import Sealed from "./Sealed";
@@ -29,7 +29,7 @@ export default function InvoiceStrip({ inv, side }: { inv: Invoice; side: "recv"
       </div>
       <div className="right">
         <Sealed value={a?.outstanding} />
-        <span className="tiny muted">{a ? `left of ${naira(a.original, true)}` : "outstanding"}</span>
+        <span className="tiny muted">{a ? `left of ${money(a.original, true)}` : "outstanding"}</span>
       </div>
       <div className="yarn" aria-hidden="true">
         <i style={{ width: pct === null ? "100%" : `${pct}%`, opacity: pct === null ? 0.25 : 1 }} />

@@ -7,7 +7,7 @@ import FirmPicker from "@/components/FirmPicker";
 import { NeedMe, PageHead } from "@/components/Page";
 import PressSeal from "@/components/PressSeal";
 import Sealed from "@/components/Sealed";
-import { naira, toUnits } from "@/lib/format";
+import { money, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
 
 const day = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
@@ -60,7 +60,7 @@ export default function NewInvoice() {
           <div className="panel hem" style={{ display: "grid", gap: 20 }}>
             <FirmPicker label="Who owes you?" value={debtor} onChange={setDebtor} />
             <label className="field">
-              <span>Amount in naira</span>
+              <span>Amount in {sym}</span>
               <input className="input big" inputMode="decimal" placeholder="4,000,000" value={amount} onChange={(e) => setAmount(e.target.value)} />
               {amountErr && <span className="err">{amountErr}</span>}
             </label>
@@ -105,7 +105,7 @@ export default function NewInvoice() {
                 Amount, as you and {debtor ? nameOf(debtor) : "they"} see it
               </div>
               <span className="mono" style={{ fontSize: "clamp(1.6rem,4vw,2.4rem)", letterSpacing: "-0.03em" }}>
-                {units && !amountErr ? naira(units) : "₦—"}
+                {units && !amountErr ? money(units) : "—"}
               </span>
             </div>
           </div>

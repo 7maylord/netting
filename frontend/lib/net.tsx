@@ -10,6 +10,7 @@ import { LIVE } from "./env";
 import { DEMO_FIRMS, DEMO_POOL_META, CHIDI } from "./engine/demo";
 import type { Engine, Step } from "./engine/types";
 import { EMPTY, type Firm, type PoolMeta, type Snapshot } from "./types";
+import { loadRate, useFx, type Fx } from "./fx";
 import { useWallet } from "./wallet";
 import { short } from "./format";
 
@@ -40,6 +41,7 @@ type NetCtx = {
   savePoolMeta: (m: PoolMeta) => Promise<void>;
   // actions
   activity: Activity | null;
+  fx: Fx; // shown currency and USDC/NGN rate; amounts re-render when it changes
   run: <T>(label: string, fn: (step: Step) => Promise<T>) => Promise<T | undefined>;
 };
 
@@ -73,6 +75,8 @@ export function NetProvider({ children }: { children: ReactNode }) {
   const [poolMeta, setPoolMeta] = useState<Record<number, PoolMeta>>({});
   const [activity, setActivity] = useState<Activity | null>(null);
   const seq = useRef(0);
+  const fx = useFx();
+  useEffect(() => void loadRate(), []);
 
   const me: Address | null = LIVE ? wallet.account : demoMe;
 
@@ -249,9 +253,10 @@ export function NetProvider({ children }: { children: ReactNode }) {
       poolMeta,
       savePoolMeta,
       activity,
+      fx,
       run,
     }),
-    [engine, me, setDemoMe, snap, loading, loadError, refresh, amounts, cleared, balance, orders, remember, firms, nameOf, saveFirm, poolMeta, savePoolMeta, activity, run],
+    [engine, me, setDemoMe, snap, loading, loadError, refresh, amounts, cleared, balance, orders, remember, firms, nameOf, saveFirm, poolMeta, savePoolMeta, activity, fx, run],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

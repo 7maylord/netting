@@ -9,7 +9,7 @@ import Ladder, { countdown } from "@/components/Ladder";
 import { NeedMe, PageHead } from "@/components/Page";
 import PressSeal from "@/components/PressSeal";
 import Sealed from "@/components/Sealed";
-import { dateOf, naira, same } from "@/lib/format";
+import { dateOf, money, same } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { MemberState, POOL_STATE_NAME, PoolState } from "@/lib/types";
 
@@ -160,7 +160,7 @@ export default function PoolPage() {
                     <span>Only your browser knows this number. If the pool reaches a tier you would owe:</span>
                     {pool.tiers.map((t, i) => (
                       <span key={i} className="mono">
-                        tier {i + 1}: {naira(q! * t.unitPrice)}
+                        tier {i + 1}: {money(q! * t.unitPrice)}
                       </span>
                     ))}
                   </div>

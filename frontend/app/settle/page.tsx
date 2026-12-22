@@ -7,7 +7,7 @@ import { Bead, Who } from "@/components/Bead";
 import { NeedMe, PageHead } from "@/components/Page";
 import PressSeal from "@/components/PressSeal";
 import Sealed from "@/components/Sealed";
-import { dateOf, naira, relDays, same, sym, toUnits } from "@/lib/format";
+import { dateOf, fromUnits, money, relDays, same, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { InvoiceStatus } from "@/lib/types";
 
@@ -75,13 +75,13 @@ function Settle() {
                 onClick={() =>
                   me &&
                   engine &&
-                  run(`Minting ₦5,000,000 test ${sym}`, async (s) => {
-                    await engine.faucet(me, toUnits("5000000"), s);
+                  run(`Minting 1,000,000 test ${sym}`, async (s) => {
+                    await engine.faucet(me, toUnits("1000000"), s); // cUSDCMock mints at most 1,000,000 a call
                     if (balance !== null) remember({ balance: await engine.revealBalance(me, s) });
                   })
                 }
               >
-                Get ₦5m of test {sym}
+                Get 1m test {sym}
               </button>
               <span className="tiny muted">Test token on BSC testnet. Only you can read your balance.</span>
             </div>
@@ -147,19 +147,19 @@ function Settle() {
               </div>
             </div>
             <label className="field">
-              <span className="muted">Amount to pay, in naira</span>
+              <span className="muted">Amount to pay, in {sym}</span>
               <input
                 className="input big"
                 style={{ background: "#fffaf0", color: "var(--ink)", borderColor: "rgba(14,19,48,0.2)" }}
                 inputMode="decimal"
-                placeholder={a ? naira(a.outstanding).replace("₦", "") : "1,500,000"}
+                placeholder={a ? fromUnits(a.outstanding).toLocaleString("en-US") : "1,500,000"}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
             </label>
             <div className="row">
               <PressSeal onSeal={() => units && pay(units)} disabled={!units || units <= 0n}>
-                Hold to pay {units ? naira(units, true) : ""}
+                Hold to pay {units ? money(units, true) : ""}
               </PressSeal>
               <button className="btn ghost" onClick={() => pay(ALL)}>
                 Pay all that is left

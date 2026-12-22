@@ -1,7 +1,7 @@
 "use client";
 
 import type { Pool } from "@/lib/types";
-import { naira } from "@/lib/format";
+import { money } from "@/lib/format";
 
 /** The supplier's public price tiers. The pool total is never drawn: only the tier reached, after close. */
 export default function Ladder({ pool, unit = "unit" }: { pool: Pool; unit?: string }) {
@@ -17,7 +17,7 @@ export default function Ladder({ pool, unit = "unit" }: { pool: Pool; unit?: str
               <i style={{ ["--w" as string]: `${Math.max(12, Number((t.minQty * 100n) / max))}%` }} />
             </span>
             <b className="mono small">
-              {naira(t.unitPrice)}
+              {money(t.unitPrice)}
               <span className="muted"> /{unit}</span>
             </b>
           </div>
