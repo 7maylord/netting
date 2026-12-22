@@ -191,13 +191,13 @@ export default function Onboard() {
                 onClick={() =>
                   me &&
                   engine &&
-                  run(`Minting ₦5,000,000 test ${sym}`, async (s) => {
-                    await engine.faucet(me, toUnits("5000000"), s);
+                  run(`Minting 1,000,000 test ${sym}`, async (s) => {
+                    await engine.faucet(me, toUnits("1000000"), s); // cUSDCMock mints at most 1,000,000 a call
                     remember({ balance: await engine.revealBalance(me, s) });
                   })
                 }
               >
-                Mint ₦5m
+                Mint 1m {sym}
               </button>
               {balance === null && me && (
                 <button className="linkish" onClick={() => engine && run("Unsealing your balance", async (s) => remember({ balance: await engine.revealBalance(me, s) }))}>

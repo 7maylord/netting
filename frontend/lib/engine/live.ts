@@ -5,8 +5,8 @@
  * Reads are plain view calls (multicall). Amounts are handles; the Zama SDK decrypts
  * only the handles the contract ACL allows for the signed-in wallet.
  */
-import { parseEventLogs, type Address, type Hex } from "viem";
-import { groupBuyAbi, nettingAbi, tokenAbi } from "../abi";
+import { maxUint256, parseEventLogs, type Address, type Hex } from "viem";
+import { groupBuyAbi, mintableErc20Abi, nettingAbi, tokenAbi, wrapperAbi } from "../abi";
 import { decryptMany, encrypt64, publicClient, publicDecrypt, read, write } from "../chain";
 import { ADDR, DEPLOY_BLOCK } from "../env";
 import { trustFrom } from "../graph";
@@ -205,8 +205,22 @@ export class LiveEngine implements Engine {
     await this.send(me, need().netting, nettingAbi, "setClearingPeers", [peers as Address[], on], step);
   }
 
+  /**
+   * Test tokens. NettingToken: one call to its open faucet. Zama's cUSDCMock (a wrapper, rate 1,
+   * 6 decimals): mint its open ERC-20 (at most 1,000,000 a call), approve the wrapper once, wrap.
+   */
   async faucet(me: Address, amount: bigint, step?: Step) {
-    await this.send(me, need().token, tokenAbi, "faucet", [me, amount], step);
+    const token = need().token;
+    const underlying = await read<Address>(token, wrapperAbi, "underlying").catch(() => null);
+    if (!underlying) return void (await this.send(me, token, tokenAbi, "faucet", [me, amount], step));
+    step?.("Step 1 of 3: mint test USDC");
+    await this.send(me, underlying, mintableErc20Abi, "mint", [me, amount], step);
+    if ((await read<bigint>(underlying, mintableErc20Abi, "allowance", [me, token])) < amount) {
+      step?.("Step 2 of 3: let the wrapper take it (once)");
+      await this.send(me, underlying, mintableErc20Abi, "approve", [token, maxUint256], step);
+    }
+    step?.("Step 3 of 3: wrap into confidential tokens");
+    await this.send(me, token, wrapperAbi, "wrap", [me, amount], step);
   }
 
   async issue(me: Address, debtor: Address, amount: bigint, dueDate: number, step?: Step) {

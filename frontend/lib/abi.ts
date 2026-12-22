@@ -76,6 +76,14 @@ export const groupBuyAbi = parseAbi([
   "error BadTier(uint8 tier)",
 ]);
 
+/** Zama's cUSDCMock is an ERC-7984 wrapper around an open ERC-20, "USD Coin (Mock)". */
+export const wrapperAbi = parseAbi(["function underlying() view returns (address)", "function wrap(address to, uint256 amount)"]);
+export const mintableErc20Abi = parseAbi([
+  "function mint(address to, uint256 amount)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+]);
+
 export const tokenAbi = parseAbi([
   "function faucet(address to, uint64 amount)",
   "function confidentialBalanceOf(address account) view returns (bytes32)",
