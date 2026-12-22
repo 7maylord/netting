@@ -34,9 +34,10 @@ export function eligibleEdges(invoices: Invoice[], t?: Trust) {
 }
 
 /**
- * Firms the caller chose to deal with: both sides of an Active invoice, or a debtor it billed.
- * Not the sender of a Proposed invoice to the caller: anyone can send one, and that must not
- * earn a stranger the caller's trust.
+ * Firms the caller chose to deal with: the other side of a direct Active invoice or of one it
+ * billed, and the supplier of a pool it joined. Not the sender of a Proposed invoice to the
+ * caller, nor a member of the caller's own pool: anyone can do either, and that must not earn a
+ * stranger the caller's trust.
  */
 export function partnersOf(me: string, invoices: Invoice[]) {
   const m = lc(me);
@@ -44,7 +45,7 @@ export function partnersOf(me: string, invoices: Invoice[]) {
   for (const i of invoices) {
     const mine = lc(i.creditor) === m;
     if (i.status === InvoiceStatus.Active || (i.status === InvoiceStatus.Proposed && mine)) {
-      if (mine) s.add(lc(i.debtor));
+      if (mine && i.poolId === 0) s.add(lc(i.debtor));
       if (lc(i.debtor) === m) s.add(lc(i.creditor));
     }
   }

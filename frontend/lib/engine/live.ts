@@ -24,7 +24,7 @@ function need() {
 export class LiveEngine implements Engine {
   kind = "live" as const;
 
-  async snapshot(): Promise<Snapshot> {
+  async snapshot(me?: Address | null): Promise<Snapshot> {
     const { netting, groupBuy } = need();
     const [invoiceCount, poolCount, block] = await Promise.all([
       read<bigint>(netting, nettingAbi, "invoiceCount"),
@@ -104,12 +104,18 @@ export class LiveEngine implements Engine {
     }
 
     const pairs = trustPairs(invoices);
+    // The caller's own row, outside the cap: every firm on any invoice or pool, so turning clearing
+    // off revokes all of it. A peer on no invoice cannot be in a loop, so it does not matter.
+    const known = [...new Set(invoices.flatMap((i) => [lc(i.creditor), lc(i.debtor)]).concat(pools.flatMap((p) => [lc(p.supplier), ...p.members.map(lc)])))];
+    const mine = me ? known.filter((f) => f !== lc(me)).map((f) => [lc(me), f] as const) : [];
     const flags = await publicClient.multicall({
-      contracts: pairs.map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
+      contracts: [...pairs, ...mine].map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
       allowFailure: false,
     });
+    const trust = trustFrom(pairs, flags.slice(0, pairs.length));
+    if (me) trust[lc(me)] = trustFrom(mine, flags.slice(pairs.length))[lc(me)] ?? [];
 
-    return { invoices, pools, trust: trustFrom(pairs, flags), cycles: await this.cycles(block.number), now: Number(block.timestamp) };
+    return { invoices, pools, trust, cycles: await this.cycles(block.number), now: Number(block.timestamp) };
   }
 
   /** CycleCleared events, read in chunks (public RPCs limit log ranges). Fails soft to []. */

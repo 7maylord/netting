@@ -93,14 +93,14 @@ export function NetProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!engine) return;
     try {
-      setSnap(await engine.snapshot());
+      setSnap(await engine.snapshot(me));
       setLoadError(null);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
-  }, [engine]);
+  }, [engine, me]);
 
   useEffect(() => {
     // the chain (or the demo store) is the external system; refresh sets state after an await

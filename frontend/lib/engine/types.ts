@@ -14,7 +14,8 @@ export type ClearResult = { cycleId: number; txHash?: string };
  */
 export interface Engine {
   kind: "sim" | "live";
-  snapshot(): Promise<Snapshot>;
+  /** With `me`, `trust[me]` is exact (not capped): the switch shows and revokes all of it. */
+  snapshot(me?: Address | null): Promise<Snapshot>;
 
   // decryption: each throws if the caller may not decrypt
   revealInvoices(me: Address, ids: number[], step?: Step): Promise<Record<number, { original: bigint; outstanding: bigint }>>;
