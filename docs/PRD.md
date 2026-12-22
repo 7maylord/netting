@@ -75,7 +75,7 @@ P0 = must ship by January 15. P1 = ship if time allows. P2 = after the hackathon
 |---|---|---|
 | CLR-1 | Anyone can submit a loop of 2 to 16 accepted invoices. The contract checks that it is a real loop. | P0 |
 | CLR-2 | The contract subtracts the smallest amount in the loop from each invoice in it, under FHE. | P0 |
-| CLR-3 | A firm's invoices are cleared only if the firm has turned on clearing consent. | P0 |
+| CLR-3 | A loop is cleared only if every firm in it has accepted every other firm in it as a clearing peer. Every firm in a loop learns the loop minimum, so each firm chooses who may learn it. | P0 |
 | CLR-4 | Clearing never changes any firm's net position (what it is owed minus what it owes). | P0 |
 | CLR-5 | Each firm can decrypt its own total cleared amount. | P1 |
 | CLR-6 | An off-chain bot finds loops and submits them. Anyone can run it. | P0 |
@@ -85,7 +85,7 @@ P0 = must ship by January 15. P1 = ship if time allows. P2 = after the hackathon
 
 | ID | Requirement | Priority |
 |---|---|---|
-| GB-1 | A supplier opens a pool with 1 to 3 price tiers (public), a deadline and credit terms. | P1 (gate) |
+| GB-1 | A supplier opens a pool with 1 to 3 price tiers (public), a deadline and credit terms. A higher tier needs more units and costs less per unit. | P1 (gate) |
 | GB-2 | A member enters, changes or cancels an encrypted order before the deadline. | P1 (gate) |
 | GB-3 | At close, only the tier reached becomes public. The total stays encrypted. | P1 (gate) |
 | GB-4 | If a tier is reached, each member gets an accepted invoice to the supplier for order times tier price. | P1 (gate) |
@@ -115,7 +115,7 @@ The group buy ships only if the Netting core passes end to end on BSC testnet by
 | Pool total | Yes | Nobody |
 | Tier reached | No, made public at close | Everyone |
 | Payment amount | Yes (ERC-7984) | Payer and payee |
-| Who owes whom, due dates, pool members, consent flags | No | Everyone |
+| Who owes whom, due dates, pool members, clearing peers | No | Everyone |
 
 What stays public, and why: the list of who owes whom must be public so that anyone can find loops without a trusted operator. This shows trading partners. Hiding it needs MPC or a TEE (see the Ethereum Foundation MPC paper and the Cycles Protocol), which is out of scope here.
 

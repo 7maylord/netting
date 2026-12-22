@@ -64,7 +64,7 @@ struct Invoice {
 }
 
 mapping(uint256 => Invoice) public invoices;
-mapping(address => bool)    public clearingConsent;   // public opt-in
+mapping(address => mapping(address => bool)) public trusts; // firm => peer => may share a loop
 mapping(address => euint64) private clearedTotal;     // per firm
 mapping(address => bool)    public isIssuer;          // GroupBuy contract
 uint8 public constant MAX_CYCLE = 16;
@@ -79,12 +79,12 @@ Functions:
 | `accept(id)` / `reject(id)` | debtor | `Proposed` to `Active` or `Rejected`. |
 | `close(id)` | creditor | `Active` to `Closed` (paid or forgiven). |
 | `pay(id, externalEuint64 amt, bytes proof)` | debtor | See 3.4. |
-| `setClearingConsent(bool)` | any firm | Public opt-in to clearing. |
+| `setClearingPeers(address[], bool)` | any firm | Accept (or drop) firms that may share a clearing loop with the caller. |
 | `clear(uint256[] ids)` | anyone | See 3.3. |
 | `share(id, viewer)` | creditor or debtor | P1. `FHE.allow` on `original` and `outstanding` for `viewer`. |
 | `outstandingOf(id)`, `originalOf(id)`, `clearedTotalOf(firm)` | view | Return handles. The SDK decrypts them for allowed users. |
 
-Events: `InvoiceIssued(id, creditor, debtor, dueDate, poolId)`, `InvoiceAccepted(id)`, `InvoiceRejected(id)`, `InvoiceClosed(id)`, `InvoicePaid(id)`, `ConsentSet(firm, on)`, `CycleCleared(cycleId, ids)`. No event carries an amount.
+Events: `InvoiceIssued(id, creditor, debtor, dueDate, poolId)`, `InvoiceAccepted(id)`, `InvoiceRejected(id)`, `InvoiceClosed(id)`, `InvoicePaid(id)`, `PeerSet(firm, peer, on)`, `CycleCleared(cycleId, ids)`. No event carries an amount.
 
 ### 3.3 Clearing
 
@@ -97,9 +97,10 @@ function clear(uint256[] calldata ids) external {
         Invoice storage b = invoices[ids[(i + 1) % k]];
         require(a.status == Status.Active, NotActive(ids[i]));
         require(a.creditor == b.debtor, NotACycle(i));      // A owes B, B owes C, ...
-        require(clearingConsent[a.creditor] && clearingConsent[a.debtor], NoConsent());
         // duplicate check: ids must be unique (sort-free check with a transient set)
     }
+    // every firm in the loop (the creditors) must trust every other: k^2 reads, k <= 16
+    require(trusts[firm_i][firm_j] for all i != j, NotTrusted(firm_i, firm_j));
     euint64 m = _minTree(ids);                               // pairwise min, depth ceil(log2 k)
     for (uint256 i; i < k; ++i) {
         Invoice storage a = invoices[ids[i]];
@@ -227,8 +228,8 @@ Why off chain: finding loops in a graph has no fixed cost, so it cannot run in a
 
 Steps:
 
-1. Read `InvoiceIssued`, `InvoiceAccepted`, `InvoiceClosed`, `InvoiceRejected` and `ConsentSet` from the last checkpoint. Keep a local graph: node = firm, edge debtor to creditor = one active invoice (keep edge ids; parallel edges allowed).
-2. Drop edges where either firm has no consent.
+1. Read `InvoiceIssued`, `InvoiceAccepted`, `InvoiceClosed`, `InvoiceRejected` and `PeerSet` from the last checkpoint. Keep a local graph: node = firm, edge debtor to creditor = one active invoice (keep edge ids; parallel edges allowed).
+2. Drop edges whose two firms do not accept each other. After step 3, drop loops where some firm has not accepted every other firm in the loop.
 3. Find simple cycles up to length 16 with Johnson's algorithm, bounded by length.
 4. Pick cycles greedily: shortest first, each invoice used at most once per round. Amounts are unknown, so short loops are the best guess (fewer firms, less gas).
 5. Send `clear(ids)` for each picked cycle. Wait for the receipt, then continue.
@@ -296,7 +297,7 @@ Scripts:
 - Reentrancy: the token callback path is not used (`confidentialTransferFrom`, not `...AndCall`). Use checks-effects-interactions anyway.
 - The clearer can only call `clear`, which cannot create or move value. A bad loop reverts.
 - Group buy: a member could join with 0 to see the tier. The tier is public anyway, so this leaks nothing new.
-- Repeated small invoices between two firms that collude could probe a third firm's amount through clearing results only if the third firm is in the loop and consents. Consent is per firm; a P2 option is consent per counterparty.
+- Every firm in a cleared loop learns the loop minimum, which can be the amount of an invoice between two other firms. With a global consent flag any counterparty could pick such a loop (audit finding M-1). So `clear` requires every firm in the loop to trust every other one.
 
 ## 10. Repository layout (target)
 
