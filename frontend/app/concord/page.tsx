@@ -5,7 +5,7 @@ import LoopGraph from "@/components/LoopGraph";
 import { NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { EXPLORER } from "@/lib/env";
-import { findLoops, pickRound, type Loop } from "@/lib/graph";
+import { findLoops, missingTrust, partnersOf, pickRound, type Loop } from "@/lib/graph";
 import { short } from "@/lib/format";
 import { useNet } from "@/lib/net";
 
@@ -14,14 +14,16 @@ export default function Concord() {
   const [sel, setSel] = useState<number>(0);
   const [zapped, setZapped] = useState<number[]>([]);
 
-  const loops = useMemo(() => findLoops(snap.invoices, snap.consent), [snap.invoices, snap.consent]);
+  const loops = useMemo(() => findLoops(snap.invoices, snap.trust), [snap.invoices, snap.trust]);
   const blocked = useMemo(() => {
-    const all = findLoops(snap.invoices, new Proxy({}, { get: () => true }) as Record<string, boolean>);
+    const all = findLoops(snap.invoices);
     const ok = new Set(loops.map((l) => [...l.ids].sort().join(",")));
     return all.filter((l) => !ok.has([...l.ids].sort().join(",")));
   }, [snap.invoices, loops]);
   const current: Loop | undefined = loops[sel] ?? loops[0];
-  const myOn = me ? Boolean(snap.consent[me.toLowerCase()]) : false;
+  const myPeers = me ? (snap.trust[me.toLowerCase()] ?? []) : [];
+  const myOn = myPeers.length > 0;
+  const partners = me ? partnersOf(me, snap.invoices) : [];
 
   const log = async (txHash?: string) => {
     if (!live || !txHash) return;
@@ -45,7 +47,13 @@ export default function Concord() {
 
   const toggle = () =>
     me && engine && run(myOn ? "Turning clearing off" : "Turning clearing on", async (step) => {
-      await engine.setConsent(me, !myOn, step);
+      await engine.setPeers(me, myOn ? myPeers : partners, !myOn, step);
+      await refresh();
+    });
+
+  const accept = (peers: string[]) =>
+    me && engine && run(`Accepting ${peers.length} firm${peers.length > 1 ? "s" : ""} for clearing`, async (step) => {
+      await engine.setPeers(me, peers, true, step);
       await refresh();
     });
 
@@ -69,14 +77,16 @@ export default function Concord() {
           </div>
           <aside style={{ display: "grid", gap: 18 }}>
             <div className="panel hem" style={{ display: "grid", gap: 14 }}>
-              <button className="switch" role="switch" aria-checked={myOn} onClick={toggle} disabled={!me}>
+              <button className="switch" role="switch" aria-checked={myOn} onClick={toggle} disabled={!me || (!myOn && partners.length === 0)}>
                 <span className="track">
                   <span className="knob" />
                 </span>
                 <span>
                   <b>Clearing for {me ? nameOf(me) : "you"}</b>
                   <br />
-                  <span className="small muted">{myOn ? "On. Your invoices can be cleared in loops." : "Off. No loop can touch your invoices."}</span>
+                  <span className="small muted">{myOn
+                      ? `On with ${myPeers.length} firm${myPeers.length > 1 ? "s" : ""}. A loop clears only if every firm in it accepts every other.`
+                      : "Off. No loop can touch your invoices."}</span>
                 </span>
               </button>
               <div className="row" style={{ justifyContent: "space-between" }}>
@@ -145,11 +155,17 @@ export default function Concord() {
                 <h3>Waiting for consent</h3>
                 <ul style={{ margin: "8px 0 0", paddingLeft: 18 }} className="small">
                   {blocked.slice(0, 4).map((l) => {
-                    const off = [...new Set(firmsOf(l).filter((f) => !snap.consent[f.toLowerCase()]))];
+                    const miss = missingTrust(firmsOf(l), snap.trust);
+                    const mine = me ? miss[me.toLowerCase()] : undefined;
                     return (
                       <li key={l.ids.join("-")}>
-                        A loop of {l.ids.length} through {firmsOf(l).map((f) => nameOf(f).split(" ")[0]).join(", ")} waits for {off.map((f) => nameOf(f)).join(" and ")} to
-                        turn clearing on.
+                        A loop of {l.ids.length} through {firmsOf(l).map((f) => nameOf(f).split(" ")[0]).join(", ")} waits for{" "}
+                        {Object.keys(miss).map((f) => nameOf(f)).join(" and ")} to accept the other firms in it.{" "}
+                        {mine && (
+                          <button className="linkish" onClick={() => accept(mine)}>
+                            Accept {mine.map((f) => nameOf(f).split(" ")[0]).join(", ")}
+                          </button>
+                        )}
                       </li>
                     );
                   })}

@@ -44,7 +44,7 @@ export type Cycle = { id: number; ids: number[]; txHash?: string; at?: number };
 export type Snapshot = {
   invoices: Invoice[];
   pools: Pool[];
-  consent: Record<string, boolean>; // lowercased address
+  trust: Record<string, string[]>; // lowercased firm -> lowercased peers it accepts in a loop
   cycles: Cycle[];
   now: number; // unix seconds (sim clock or chain time)
 };
@@ -53,4 +53,4 @@ export type Firm = { address: Address; name: string; trade?: string };
 
 export type PoolMeta = { poolId: number; product: string; unit: string; note?: string };
 
-export const EMPTY: Snapshot = { invoices: [], pools: [], consent: {}, cycles: [], now: 0 };
+export const EMPTY: Snapshot = { invoices: [], pools: [], trust: {}, cycles: [], now: 0 };

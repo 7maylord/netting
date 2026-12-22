@@ -8,7 +8,8 @@ import { InvoiceStatus } from "@/lib/types";
 
 /**
  * The public graph: firms round a circle, one thread per active invoice (debtor -> creditor).
- * No amounts anywhere. Red threads can be cleared (both firms consented); dashed ones cannot.
+ * No amounts anywhere. Red threads join two firms that accept each other for clearing; dashed ones
+ * do not. A loop also needs every firm in it to accept every other (see lib/graph.ts).
  */
 export default function LoopGraph({ selected, zapped, onPick }: { selected: number[]; zapped: number[]; onPick?: (firm: string) => void }) {
   const { snap, nameOf, me } = useNet();
@@ -16,9 +17,9 @@ export default function LoopGraph({ selected, zapped, onPick }: { selected: numb
   const firms = useMemo(() => {
     const s = new Set<string>();
     active.forEach((i) => (s.add(i.debtor.toLowerCase()), s.add(i.creditor.toLowerCase())));
-    Object.keys(snap.consent).forEach((f) => snap.consent[f] && s.add(f));
+    Object.keys(snap.trust).forEach((f) => snap.trust[f].length && s.add(f));
     return [...s].sort();
-  }, [active, snap.consent]);
+  }, [active, snap.trust]);
 
   const R = 220, C = 300;
   const pos = useMemo(() => {
@@ -71,7 +72,8 @@ export default function LoopGraph({ selected, zapped, onPick }: { selected: numb
         </defs>
         <circle cx={C} cy={C} r={R} fill="none" stroke="rgba(239,232,218,0.06)" strokeDasharray="2 6" />
         {active.map((i) => {
-          const ok = snap.consent[i.debtor.toLowerCase()] && snap.consent[i.creditor.toLowerCase()];
+          const [d, c] = [i.debtor.toLowerCase(), i.creditor.toLowerCase()];
+          const ok = snap.trust[d]?.includes(c) && snap.trust[c]?.includes(d);
           const cls = ["e", ok ? "ok" : "no", selected.includes(i.id) ? "sel" : "", zapped.includes(i.id) ? "zap" : ""].join(" ");
           return (
             <path key={i.id} className={cls} d={path(i)} markerEnd="url(#ga)">
@@ -83,7 +85,7 @@ export default function LoopGraph({ selected, zapped, onPick }: { selected: numb
         })}
         {firms.map((f) => {
           const p = pos[f];
-          const on = snap.consent[f];
+          const on = (snap.trust[f]?.length ?? 0) > 0;
           const isMe = me?.toLowerCase() === f;
           const name = nameOf(f);
           const below = p.y > C;

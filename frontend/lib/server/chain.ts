@@ -2,13 +2,14 @@ import "server-only";
 import { createPublicClient, http, type Address } from "viem";
 import { bscTestnet } from "viem/chains";
 import { nettingAbi } from "../abi";
+import { firmPairs, trustFrom } from "../graph";
 import { ADDR } from "../env";
 import type { Invoice, InvoiceStatus } from "../types";
 import { serverEnv } from "./env";
 
 export const serverClient = () => createPublicClient({ chain: bscTestnet, transport: http(serverEnv().rpc) });
 
-/** Public invoice heads and consent flags, read on the server (no amounts exist here). */
+/** Public invoice heads and clearing peers, read on the server (no amounts exist here). */
 export async function readGraph() {
   const netting = ADDR.netting;
   if (!netting) throw new Error("NEXT_PUBLIC_NETTING is not set.");
@@ -24,9 +25,10 @@ export async function readGraph() {
     return { id: i + 1, creditor, debtor, dueDate: Number(dueDate), status: status as InvoiceStatus, poolId, viewers: [] };
   });
   const firms = [...new Set(invoices.flatMap((i) => [i.creditor.toLowerCase(), i.debtor.toLowerCase()]))];
+  const pairs = firmPairs(firms);
   const flags = await pc.multicall({
-    contracts: firms.map((f) => ({ address: netting, abi: nettingAbi, functionName: "clearingConsent", args: [f as Address] }) as const),
+    contracts: pairs.map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
     allowFailure: false,
   });
-  return { invoices, consent: Object.fromEntries(firms.map((f, i) => [f, Boolean(flags[i])])) };
+  return { invoices, trust: trustFrom(pairs, flags) };
 }

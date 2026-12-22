@@ -39,6 +39,7 @@ export default function NewPool() {
   if (parsed.some((t) => t && t.unitPrice > 1_000_000_000_000n)) problems.push("A unit price can be at most ₦1,000,000.");
   parsed.forEach((t, i) => {
     if (i > 0 && t && parsed[i - 1] && t.minQty <= parsed[i - 1]!.minQty) problems.push(`Tier ${i + 1} must need more units than tier ${i}.`);
+    if (i > 0 && t && parsed[i - 1] && t.unitPrice >= parsed[i - 1]!.unitPrice) problems.push(`Tier ${i + 1} must be cheaper per unit than tier ${i}.`);
   });
   const d = Number(days), c = Number(credit);
   if (!(d > 0 && d <= 60)) problems.push("The pool stays open 1 to 60 days.");

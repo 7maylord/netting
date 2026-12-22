@@ -23,7 +23,7 @@ export interface Engine {
   revealOrder(me: Address, poolId: number, member: Address, step?: Step): Promise<bigint>;
 
   // firm
-  setConsent(me: Address, on: boolean, step?: Step): Promise<void>;
+  setPeers(me: Address, peers: string[], on: boolean, step?: Step): Promise<void>;
   faucet(me: Address, amount: bigint, step?: Step): Promise<void>;
 
   // invoices

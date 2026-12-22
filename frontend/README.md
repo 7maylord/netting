@@ -33,7 +33,7 @@ Supabase: run `supabase/migrations/20261222000000_netting.sql` in the SQL editor
 | Route | What it does |
 |---|---|
 | `/` | Story, draw-the-loop demo, who can read what |
-| `/onboard` | Sign in, firm name, clearing consent, test tokens |
+| `/onboard` | Sign in, firm name, clearing peers, test tokens |
 | `/ledger` | Receivables and payables, unseal all in one signature |
 | `/invoice/new`, `/invoice/[id]` | Bill a firm; accept, reject, close, share, unseal |
 | `/market`, `/market/new`, `/market/[id]` | Group buys: open, join with a sealed order, change, cancel, close, reveal tier, issue invoices |

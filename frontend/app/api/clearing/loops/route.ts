@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   if (!LIVE) return NextResponse.json({ error: "Contract addresses are not set (Demo mode)." }, { status: 503 });
   try {
-    const { invoices, consent } = await readGraph();
-    const loops = findLoops(invoices, consent);
+    const { invoices, trust } = await readGraph();
+    const loops = findLoops(invoices, trust);
     return NextResponse.json({ loops, round: pickRound(loops), invoices: invoices.length });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 });

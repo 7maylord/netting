@@ -10,10 +10,11 @@
 import type { Address } from "viem";
 import type { Cycle, Invoice, Pool, Snapshot, Tier } from "../types";
 import { InvoiceStatus, MemberState, PoolState } from "../types";
+import { missingTrust } from "../graph";
 import { ADA, BAYO, CHIDI, MUSA, NGOZI } from "./demo";
 import type { ClearResult, Engine, Step } from "./types";
 
-const KEY = "netting.demo.v1";
+const KEY = "netting.demo.v2"; // v2: clearing peers replaced the global consent flag
 const DAY = 86_400;
 const U = 1_000_000n; // 6 decimals
 const MAX_ORDER = 1_000_000n;
@@ -30,7 +31,7 @@ type State = {
   offset: number; // seconds added to the real clock
   invoices: SimInvoice[];
   pools: SimPool[];
-  consent: Record<string, boolean>;
+  trust: Record<string, string[]>;
   cycles: Cycle[];
   cleared: Record<string, string>;
   balances: Record<string, string>;
@@ -109,7 +110,8 @@ function seed(): State {
         invoiceOf: {},
       },
     ],
-    consent: { [lc(ADA)]: true, [lc(CHIDI)]: true, [lc(MUSA)]: true, [lc(NGOZI)]: true, [lc(BAYO)]: false },
+    // Four demo firms accept each other; Bayo accepts nobody yet.
+    trust: Object.fromEntries([ADA, CHIDI, MUSA, NGOZI].map((f, _, all) => [lc(f), all.filter((g) => g !== f).map(lc)])),
     cycles: [],
     cleared: {},
     balances: {
@@ -211,7 +213,7 @@ export class SimEngine implements Engine {
         invoiceOf: { ...p.invoiceOf },
         tiers: p.tiers.map((t) => ({ minQty: BigInt(t.minQty), unitPrice: BigInt(t.unitPrice) })),
       })),
-      consent: { ...this.s.consent },
+      trust: Object.fromEntries(Object.entries(this.s.trust).map(([f, p]) => [f, [...p]])),
       cycles: this.s.cycles.map((c) => ({ ...c, ids: [...c.ids] })),
       now: this.now(),
     };
@@ -254,9 +256,11 @@ export class SimEngine implements Engine {
 
   // ---------------------------------------------------------------- firm
 
-  async setConsent(me: Address, on: boolean, step?: Step) {
+  async setPeers(me: Address, peers: string[], on: boolean, step?: Step) {
     await this.tx(step);
-    this.s.consent[lc(me)] = on;
+    const cur = new Set(this.s.trust[lc(me)] ?? []);
+    peers.forEach((p) => (on ? cur.add(lc(p)) : cur.delete(lc(p))));
+    this.s.trust[lc(me)] = [...cur];
     this.save();
   }
 
@@ -362,9 +366,9 @@ export class SimEngine implements Engine {
       if (a.status !== InvoiceStatus.Active) throw new Refused("BadStatus", `${a.id}, ${a.status}`);
       const b = list[(n + 1) % k];
       if (lc(a.creditor) !== lc(b.debtor)) throw new Refused("NotACycle", String(n));
-      if (!this.s.consent[lc(a.debtor)]) throw new Refused("NoConsent", a.debtor);
-      if (!this.s.consent[lc(a.creditor)]) throw new Refused("NoConsent", a.creditor);
     });
+    const untrusted = Object.entries(missingTrust(list.map((a) => a.creditor), this.s.trust))[0];
+    if (untrusted) throw new Refused("NotTrusted", `${untrusted[0]}, ${untrusted[1][0]}`);
     step?.("Finding the smallest amount under encryption");
     await wait(500);
     await this.tx(step);
@@ -387,7 +391,7 @@ export class SimEngine implements Engine {
     if (creditDays > 365) throw new Refused("BadCreditDays");
     tiers.forEach((t, n) => {
       if (t.minQty === 0n || t.unitPrice === 0n || t.unitPrice > MAX_UNIT_PRICE) throw new Refused("BadTiers");
-      if (n > 0 && t.minQty <= tiers[n - 1].minQty) throw new Refused("BadTiers");
+      if (n > 0 && (t.minQty <= tiers[n - 1].minQty || t.unitPrice >= tiers[n - 1].unitPrice)) throw new Refused("BadTiers");
     });
     await this.tx(step);
     const id = this.s.pools.length + 1;

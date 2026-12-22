@@ -8,6 +8,7 @@ import { PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { DEMO_FIRMS } from "@/lib/engine/demo";
 import { short, sym, toUnits } from "@/lib/format";
+import { partnersOf } from "@/lib/graph";
 import { useNet } from "@/lib/net";
 import { useWallet } from "@/lib/wallet";
 
@@ -18,7 +19,9 @@ export default function Onboard() {
   const [name, setName] = useState(mine?.name ?? "");
   const [trade, setTrade] = useState(mine?.trade ?? "");
   const [saved, setSaved] = useState<string | null>(null);
-  const consent = me ? Boolean(snap.consent[me.toLowerCase()]) : false;
+  const myPeers = me ? (snap.trust[me.toLowerCase()] ?? []) : [];
+  const consent = myPeers.length > 0;
+  const partners = me ? partnersOf(me, snap.invoices) : [];
 
   // when the firm or its saved name changes, refill the form (during render, not in an effect)
   const formKey = `${me}|${mine?.name ?? ""}|${mine?.trade ?? ""}`;
@@ -141,19 +144,20 @@ export default function Onboard() {
           <div className="body">
             <h3>Decide on clearing</h3>
             <p className="muted small" style={{ margin: 0 }}>
-              With clearing on, anyone may submit a loop that includes your invoices. Each loop lowers what you owe and what you are owed by the same
-              amount, so your net position never changes. You learn that amount, and so does every firm in the loop. You can turn it off at any time.
+              Each loop lowers what you owe and what you are owed by the same amount, so your net position never changes. Every firm in a loop learns
+              that amount, so a loop clears only if every firm in it has accepted every other. Turning clearing on accepts the firms you trade with;
+              accept others from the Clearing page when a loop needs them. You can turn it off at any time.
             </p>
             <button
               className="switch"
               role="switch"
               aria-checked={consent}
-              disabled={!me}
+              disabled={!me || (!consent && partners.length === 0)}
               onClick={() =>
                 me &&
                 engine &&
                 run(consent ? "Turning clearing off" : "Turning clearing on", async (s) => {
-                  await engine.setConsent(me, !consent, s);
+                  await engine.setPeers(me, consent ? myPeers : partners, !consent, s);
                   await refresh();
                 })
               }
@@ -161,7 +165,13 @@ export default function Onboard() {
               <span className="track">
                 <span className="knob" />
               </span>
-              <span>{consent ? "Clearing is on" : "Clearing is off"}</span>
+              <span>
+                {consent
+                  ? `Clearing is on with ${myPeers.length} firm${myPeers.length > 1 ? "s" : ""}`
+                  : partners.length
+                    ? "Clearing is off"
+                    : "Clearing is off: no trading partners yet"}
+              </span>
             </button>
           </div>
         </article>

@@ -3,23 +3,62 @@ import { InvoiceStatus } from "./types";
 
 /**
  * Loop finder, shared by the browser and the server route.
- * Node = firm, edge debtor -> creditor = one Active invoice whose two firms both consented.
+ * Node = firm, edge debtor -> creditor = one Active invoice. With `trust`, an edge needs its two
+ * firms to accept each other, and a loop needs every firm in it to accept every other (CLR-3).
+ * Without `trust`, every loop is returned.
  * Finds simple cycles up to `maxLen` (the contract allows 2..16), then picks them greedily:
  * shortest first, each invoice at most once. Amounts are unknown, so short loops are the best guess.
  */
 export type Loop = { ids: number[]; firms: string[] };
+export type Trust = Record<string, string[]>;
 
-export function eligibleEdges(invoices: Invoice[], consent: Record<string, boolean>) {
+const lc = (a: string) => a.toLowerCase();
+const trusts = (t: Trust, a: string, b: string) => a === b || Boolean(t[a]?.includes(b));
+
+/** For each firm in `firms`, the other firms in it that it has not accepted yet. Empty when the loop can clear. */
+export function missingTrust(firms: string[], t: Trust): Record<string, string[]> {
+  const fs = [...new Set(firms.map(lc))];
+  const out: Record<string, string[]> = {};
+  for (const a of fs) {
+    const miss = fs.filter((b) => !trusts(t, a, b));
+    if (miss.length) out[a] = miss;
+  }
+  return out;
+}
+
+/** Edges that could be in a clearable loop: Active, and both firms accept each other. */
+export function eligibleEdges(invoices: Invoice[], t?: Trust) {
   return invoices.filter(
-    (i) =>
-      i.status === InvoiceStatus.Active &&
-      consent[i.creditor.toLowerCase()] &&
-      consent[i.debtor.toLowerCase()],
+    (i) => i.status === InvoiceStatus.Active && (!t || (trusts(t, lc(i.creditor), lc(i.debtor)) && trusts(t, lc(i.debtor), lc(i.creditor)))),
   );
 }
 
-export function findLoops(invoices: Invoice[], consent: Record<string, boolean>, maxLen = 16, cap = 200): Loop[] {
-  const edges = eligibleEdges(invoices, consent);
+/** Firms the caller has an open invoice with: the peers it is likely to accept first. */
+export function partnersOf(me: string, invoices: Invoice[]) {
+  const m = lc(me);
+  const s = new Set<string>();
+  for (const i of invoices) {
+    if (i.status !== InvoiceStatus.Active && i.status !== InvoiceStatus.Proposed) continue;
+    if (lc(i.creditor) === m) s.add(lc(i.debtor));
+    if (lc(i.debtor) === m) s.add(lc(i.creditor));
+  }
+  return [...s];
+}
+
+/** Every ordered pair of distinct firms, for reading `trusts(firm, peer)` on chain. */
+// ponytail: n^2 reads; switch to indexing PeerSet events if the firm list grows past a few dozen
+export function firmPairs(firms: string[]) {
+  return firms.flatMap((a) => firms.filter((b) => b !== a).map((b) => [a, b] as const));
+}
+
+export function trustFrom(pairs: (readonly [string, string])[], flags: readonly unknown[]): Trust {
+  const t: Trust = {};
+  pairs.forEach(([a, b], i) => flags[i] && (t[a] ??= []).push(b));
+  return t;
+}
+
+export function findLoops(invoices: Invoice[], t?: Trust, maxLen = 16, cap = 200): Loop[] {
+  const edges = eligibleEdges(invoices, t);
   const nodes = [...new Set(edges.flatMap((e) => [e.debtor.toLowerCase(), e.creditor.toLowerCase()]))].sort();
   const rank = new Map(nodes.map((n, i) => [n, i]));
   const found: Loop[] = [];
@@ -52,7 +91,7 @@ export function findLoops(invoices: Invoice[], consent: Record<string, boolean>,
     }
   }
   found.sort((a, b) => a.ids.length - b.ids.length || a.ids[0] - b.ids[0]);
-  return found;
+  return t ? found.filter((l) => Object.keys(missingTrust(l.firms, t)).length === 0) : found;
 }
 
 /** Greedy pick for one round: shortest first, each invoice used once. */

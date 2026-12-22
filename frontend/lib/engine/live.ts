@@ -9,6 +9,7 @@ import { parseEventLogs, type Address, type Hex } from "viem";
 import { groupBuyAbi, nettingAbi, tokenAbi } from "../abi";
 import { decryptMany, encrypt64, publicClient, publicDecrypt, read, write } from "../chain";
 import { ADDR, DEPLOY_BLOCK } from "../env";
+import { firmPairs, trustFrom } from "../graph";
 import type { Cycle, Invoice, InvoiceStatus, MemberState, Pool, PoolState, Snapshot, Tier } from "../types";
 import type { ClearResult, Engine, Step } from "./types";
 
@@ -103,13 +104,13 @@ export class LiveEngine implements Engine {
     }
 
     const firms = [...new Set(invoices.flatMap((i) => [lc(i.creditor), lc(i.debtor)]).concat(pools.flatMap((p) => [lc(p.supplier), ...p.members.map(lc)])))];
+    const pairs = firmPairs(firms);
     const flags = await publicClient.multicall({
-      contracts: firms.map((f) => ({ address: netting, abi: nettingAbi, functionName: "clearingConsent", args: [f as Address] }) as const),
+      contracts: pairs.map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
       allowFailure: false,
     });
-    const consent = Object.fromEntries(firms.map((f, i) => [f, Boolean(flags[i])]));
 
-    return { invoices, pools, consent, cycles: await this.cycles(block.number), now: Number(block.timestamp) };
+    return { invoices, pools, trust: trustFrom(pairs, flags), cycles: await this.cycles(block.number), now: Number(block.timestamp) };
   }
 
   /** CycleCleared events, read in chunks (public RPCs limit log ranges). Fails soft to []. */
@@ -187,8 +188,8 @@ export class LiveEngine implements Engine {
     return receipt;
   }
 
-  async setConsent(me: Address, on: boolean, step?: Step) {
-    await this.send(me, need().netting, nettingAbi, "setClearingConsent", [on], step);
+  async setPeers(me: Address, peers: string[], on: boolean, step?: Step) {
+    await this.send(me, need().netting, nettingAbi, "setClearingPeers", [peers as Address[], on], step);
   }
 
   async faucet(me: Address, amount: bigint, step?: Step) {
