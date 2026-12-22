@@ -33,22 +33,35 @@ export function eligibleEdges(invoices: Invoice[], t?: Trust) {
   );
 }
 
-/** Firms the caller has an open invoice with: the peers it is likely to accept first. */
+/**
+ * Firms the caller chose to deal with: both sides of an Active invoice, or a debtor it billed.
+ * Not the sender of a Proposed invoice to the caller: anyone can send one, and that must not
+ * earn a stranger the caller's trust.
+ */
 export function partnersOf(me: string, invoices: Invoice[]) {
   const m = lc(me);
   const s = new Set<string>();
   for (const i of invoices) {
-    if (i.status !== InvoiceStatus.Active && i.status !== InvoiceStatus.Proposed) continue;
-    if (lc(i.creditor) === m) s.add(lc(i.debtor));
-    if (lc(i.debtor) === m) s.add(lc(i.creditor));
+    const mine = lc(i.creditor) === m;
+    if (i.status === InvoiceStatus.Active || (i.status === InvoiceStatus.Proposed && mine)) {
+      if (mine) s.add(lc(i.debtor));
+      if (lc(i.debtor) === m) s.add(lc(i.creditor));
+    }
   }
   return [...s];
 }
 
-/** Every ordered pair of distinct firms, for reading `trusts(firm, peer)` on chain. */
-// ponytail: n^2 reads; switch to indexing PeerSet events if the firm list grows past a few dozen
-export function firmPairs(firms: string[]) {
-  return firms.flatMap((a) => firms.filter((b) => b !== a).map((b) => [a, b] as const));
+export const MAX_TRUST_PAIRS = 4096; // about 64 firms
+
+/**
+ * Ordered pairs of firms on Active invoices (the only firms a loop can hold), for reading
+ * `trusts(firm, peer)` on chain. Proposed invoices cost nothing to send, so they do not count.
+ */
+// ponytail: n^2 reads capped at MAX_TRUST_PAIRS; past the cap trust reads as false, so some loops
+// show as blocked (the contract still decides). Index PeerSet events if real use gets near it.
+export function trustPairs(invoices: Invoice[]) {
+  const firms = [...new Set(eligibleEdges(invoices).flatMap((i) => [lc(i.creditor), lc(i.debtor)]))].sort();
+  return firms.flatMap((a) => firms.filter((b) => b !== a).map((b) => [a, b] as const)).slice(0, MAX_TRUST_PAIRS);
 }
 
 export function trustFrom(pairs: (readonly [string, string])[], flags: readonly unknown[]): Trust {
@@ -86,12 +99,14 @@ export function findLoops(invoices: Invoice[], t?: Trust, maxLen = 16, cap = 200
         if ((rank.get(next) ?? -1) < r0) continue;
         if (cur.firms.includes(next)) continue; // simple cycles only
         if (cur.ids.length + 1 >= maxLen) continue;
+        // with trust, every firm must accept every other: prune here so `cap` counts only clearable loops
+        if (t && cur.firms.some((f) => !trusts(t, f, next) || !trusts(t, next, f))) continue;
         stack.push({ node: next, ids: [...cur.ids, e.id], firms: [...cur.firms, next] });
       }
     }
   }
   found.sort((a, b) => a.ids.length - b.ids.length || a.ids[0] - b.ids[0]);
-  return t ? found.filter((l) => Object.keys(missingTrust(l.firms, t)).length === 0) : found;
+  return found;
 }
 
 /** Greedy pick for one round: shortest first, each invoice used once. */

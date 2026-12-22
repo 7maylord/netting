@@ -9,7 +9,7 @@ import { parseEventLogs, type Address, type Hex } from "viem";
 import { groupBuyAbi, nettingAbi, tokenAbi } from "../abi";
 import { decryptMany, encrypt64, publicClient, publicDecrypt, read, write } from "../chain";
 import { ADDR, DEPLOY_BLOCK } from "../env";
-import { firmPairs, trustFrom } from "../graph";
+import { trustFrom, trustPairs } from "../graph";
 import type { Cycle, Invoice, InvoiceStatus, MemberState, Pool, PoolState, Snapshot, Tier } from "../types";
 import type { ClearResult, Engine, Step } from "./types";
 
@@ -103,8 +103,7 @@ export class LiveEngine implements Engine {
       });
     }
 
-    const firms = [...new Set(invoices.flatMap((i) => [lc(i.creditor), lc(i.debtor)]).concat(pools.flatMap((p) => [lc(p.supplier), ...p.members.map(lc)])))];
-    const pairs = firmPairs(firms);
+    const pairs = trustPairs(invoices);
     const flags = await publicClient.multicall({
       contracts: pairs.map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
       allowFailure: false,

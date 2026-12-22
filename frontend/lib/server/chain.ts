@@ -2,7 +2,7 @@ import "server-only";
 import { createPublicClient, http, type Address } from "viem";
 import { bscTestnet } from "viem/chains";
 import { nettingAbi } from "../abi";
-import { firmPairs, trustFrom } from "../graph";
+import { trustFrom, trustPairs } from "../graph";
 import { ADDR } from "../env";
 import type { Invoice, InvoiceStatus } from "../types";
 import { serverEnv } from "./env";
@@ -24,8 +24,7 @@ export async function readGraph() {
     const [creditor, debtor, dueDate, status, poolId] = h as readonly [Address, Address, bigint, number, number];
     return { id: i + 1, creditor, debtor, dueDate: Number(dueDate), status: status as InvoiceStatus, poolId, viewers: [] };
   });
-  const firms = [...new Set(invoices.flatMap((i) => [i.creditor.toLowerCase(), i.debtor.toLowerCase()]))];
-  const pairs = firmPairs(firms);
+  const pairs = trustPairs(invoices);
   const flags = await pc.multicall({
     contracts: pairs.map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
     allowFailure: false,
