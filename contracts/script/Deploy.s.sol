@@ -8,18 +8,19 @@ import {Netting} from "../src/Netting.sol";
 import {GroupBuy} from "../src/GroupBuy.sol";
 
 /// @notice Deploys Netting on BSC testnet (chain 97).
-/// @dev Env:
+/// @dev Env (forge reads contracts/.env):
+///   PRIVATE_KEY          - the deployer key. It becomes Netting's owner (setIssuer, once).
 ///   PAY_TOKEN (optional) - an ERC-7984 token address. Zama's cUSDCMock on BSC testnet is
 ///                          0xbD875FBC6048461f703691793049Da082CeF9e78. If not set, the script
 ///                          deploys NettingToken (open faucet, easier for the demo).
 /// Run:
-///   forge script script/Deploy.s.sol --rpc-url bsc_testnet --account <keystore> --broadcast
+///   forge script script/Deploy.s.sol --rpc-url bsc_testnet --broadcast
 contract Deploy is Script {
     function run() external returns (address token, address netting, address groupBuy) {
         require(block.chainid == 97 || block.chainid == 31337, "Netting: BSC testnet (97) only");
         token = vm.envOr("PAY_TOKEN", address(0));
 
-        vm.startBroadcast();
+        vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
         if (token == address(0)) {
             token = address(new NettingToken("Netting Test Naira", "cNGN"));
         }
