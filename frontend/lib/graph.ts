@@ -52,19 +52,6 @@ export function partnersOf(me: string, invoices: Invoice[]) {
   return [...s];
 }
 
-export const MAX_TRUST_PAIRS = 4096; // about 64 firms
-
-/**
- * Ordered pairs of firms on Active invoices (the only firms a loop can hold), for reading
- * `trusts(firm, peer)` on chain. Proposed invoices cost nothing to send, so they do not count.
- */
-// ponytail: n^2 reads capped at MAX_TRUST_PAIRS; past the cap trust reads as false, so some loops
-// show as blocked (the contract still decides). Index PeerSet events if real use gets near it.
-export function trustPairs(invoices: Invoice[]) {
-  const firms = [...new Set(eligibleEdges(invoices).flatMap((i) => [lc(i.creditor), lc(i.debtor)]))].sort();
-  return firms.flatMap((a) => firms.filter((b) => b !== a).map((b) => [a, b] as const)).slice(0, MAX_TRUST_PAIRS);
-}
-
 export function trustFrom(pairs: (readonly [string, string])[], flags: readonly unknown[]): Trust {
   const t: Trust = {};
   pairs.forEach(([a, b], i) => flags[i] && (t[a] ??= []).push(b));

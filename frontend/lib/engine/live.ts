@@ -9,7 +9,8 @@ import { parseEventLogs, type Address, type Hex } from "viem";
 import { groupBuyAbi, nettingAbi, tokenAbi } from "../abi";
 import { decryptMany, encrypt64, publicClient, publicDecrypt, read, write } from "../chain";
 import { ADDR, DEPLOY_BLOCK } from "../env";
-import { trustFrom, trustPairs } from "../graph";
+import { trustFrom } from "../graph";
+import { PEER_SET_EVENT, peerIndex } from "../peers";
 import type { Cycle, Invoice, InvoiceStatus, MemberState, Pool, PoolState, Snapshot, Tier } from "../types";
 import type { ClearResult, Engine, Step } from "./types";
 
@@ -22,6 +23,11 @@ function need() {
 }
 
 export class LiveEngine implements Engine {
+  // Clearing peers from PeerSet events; after the first snapshot, only new blocks are read.
+  private peers = peerIndex((fromBlock, toBlock) =>
+    publicClient.getLogs({ address: need().netting, event: PEER_SET_EVENT as never, fromBlock, toBlock }),
+  );
+
   kind = "live" as const;
 
   async snapshot(me?: Address | null): Promise<Snapshot> {
@@ -103,17 +109,19 @@ export class LiveEngine implements Engine {
       });
     }
 
-    const pairs = trustPairs(invoices);
-    // The caller's own row, outside the cap: every firm on any invoice or pool, so turning clearing
-    // off revokes all of it. A peer on no invoice cannot be in a loop, so it does not matter.
-    const known = [...new Set(invoices.flatMap((i) => [lc(i.creditor), lc(i.debtor)]).concat(pools.flatMap((p) => [lc(p.supplier), ...p.members.map(lc)])))];
-    const mine = me ? known.filter((f) => f !== lc(me)).map((f) => [lc(me), f] as const) : [];
-    const flags = await publicClient.multicall({
-      contracts: [...pairs, ...mine].map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
-      allowFailure: false,
-    });
-    const trust = trustFrom(pairs, flags.slice(0, pairs.length));
-    if (me) trust[lc(me)] = trustFrom(mine, flags.slice(pairs.length))[lc(me)] ?? [];
+    const trust = await this.peers(block.number);
+    // The caller's own row, read directly: exact even if the event index is short of history, so
+    // turning clearing off revokes all of it. Every firm on any invoice or pool is checked; a peer
+    // on no invoice cannot be in a loop, so it does not matter.
+    if (me) {
+      const known = [...new Set(invoices.flatMap((i) => [lc(i.creditor), lc(i.debtor)]).concat(pools.flatMap((p) => [lc(p.supplier), ...p.members.map(lc)])))];
+      const mine = known.filter((f) => f !== lc(me)).map((f) => [lc(me), f] as const);
+      const flags = await publicClient.multicall({
+        contracts: mine.map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
+        allowFailure: false,
+      });
+      trust[lc(me)] = trustFrom(mine, flags)[lc(me)] ?? [];
+    }
 
     return { invoices, pools, trust, cycles: await this.cycles(block.number), now: Number(block.timestamp) };
   }

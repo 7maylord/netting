@@ -2,12 +2,17 @@ import "server-only";
 import { createPublicClient, http, type Address } from "viem";
 import { bscTestnet } from "viem/chains";
 import { nettingAbi } from "../abi";
-import { trustFrom, trustPairs } from "../graph";
+import { PEER_SET_EVENT, peerIndex } from "../peers";
 import { ADDR } from "../env";
 import type { Invoice, InvoiceStatus } from "../types";
 import { serverEnv } from "./env";
 
 export const serverClient = () => createPublicClient({ chain: bscTestnet, transport: http(serverEnv().rpc) });
+
+// One index per server instance: later requests read only new blocks.
+const peers = peerIndex((fromBlock, toBlock) =>
+  serverClient().getLogs({ address: ADDR.netting!, event: PEER_SET_EVENT as never, fromBlock, toBlock }),
+);
 
 /** Public invoice heads and clearing peers, read on the server (no amounts exist here). */
 export async function readGraph() {
@@ -24,10 +29,5 @@ export async function readGraph() {
     const [creditor, debtor, dueDate, status, poolId] = h as readonly [Address, Address, bigint, number, number];
     return { id: i + 1, creditor, debtor, dueDate: Number(dueDate), status: status as InvoiceStatus, poolId, viewers: [] };
   });
-  const pairs = trustPairs(invoices);
-  const flags = await pc.multicall({
-    contracts: pairs.map(([a, b]) => ({ address: netting, abi: nettingAbi, functionName: "trusts", args: [a as Address, b as Address] }) as const),
-    allowFailure: false,
-  });
-  return { invoices, trust: trustFrom(pairs, flags) };
+  return { invoices, trust: await peers(await pc.getBlockNumber()) };
 }
