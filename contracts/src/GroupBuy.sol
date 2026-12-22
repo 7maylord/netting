@@ -107,7 +107,8 @@ contract GroupBuy is ZamaBscConfig {
 
     // ------------------------------------------------------------------ pools
 
-    /// @notice GB-1. The caller (supplier) opens a pool. Tiers must have rising quantities.
+    /// @notice GB-1. The caller (supplier) opens a pool. Tiers must have rising quantities and
+    ///         falling unit prices.
     function openPool(Tier[] calldata tiers, uint64 deadline, uint64 creditDays) external returns (uint256 poolId) {
         uint256 n = tiers.length;
         if (n == 0 || n > MAX_TIERS) revert BadTiers();
@@ -116,7 +117,9 @@ contract GroupBuy is ZamaBscConfig {
         for (uint256 i; i < n; ++i) {
             Tier calldata t = tiers[i];
             if (t.minQty == 0 || t.unitPrice == 0 || t.unitPrice > MAX_UNIT_PRICE) revert BadTiers();
-            if (i > 0 && t.minQty <= tiers[i - 1].minQty) revert BadTiers();
+            // L-1: a higher tier must be cheaper per unit, or a supplier could join from a second
+            // address to push the pool into a dearer tier.
+            if (i > 0 && (t.minQty <= tiers[i - 1].minQty || t.unitPrice >= tiers[i - 1].unitPrice)) revert BadTiers();
         }
 
         poolId = ++poolCount;

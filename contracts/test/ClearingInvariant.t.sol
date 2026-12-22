@@ -31,9 +31,13 @@ contract ClearingInvariantTest is NettingBase {
         for (uint256 i; i < N; ++i) {
             firms[i] = address(uint160(0xF2000 + i));
             fund(firms[i], START);
-            consent(firms[i]);
             expected[firms[i]] = int256(uint256(START));
         }
+        address[] memory all = new address[](N);
+        for (uint256 i; i < N; ++i) {
+            all[i] = firms[i];
+        }
+        consentAll(all);
     }
 
     function testFuzz_Sequence_NetPositionConserved(uint256 seed) public {

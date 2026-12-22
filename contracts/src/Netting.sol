@@ -23,11 +23,14 @@ import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984
 ///  - INV-6 A party can share one invoice with a viewer.
 ///  - CLR-1 Anyone can submit a loop of 2 to 16 Active invoices. The contract checks the loop.
 ///  - CLR-2 The smallest amount in the loop is subtracted from each invoice, under FHE.
-///  - CLR-3 An invoice is cleared only if both of its firms turned on clearing consent.
+///  - CLR-3 A loop is cleared only if every firm in it trusts every other firm in it. Each firm
+///          in a loop learns the loop minimum, so a firm names the peers it accepts that from.
+///          (A global on/off flag let any counterparty pick a loop and learn the amount of an
+///          invoice between two other firms.)
 ///  - CLR-4 Clearing never changes a firm's net position.
 ///  - CLR-5 Each firm can decrypt its own total cleared amount.
 ///
-/// Public: who owes whom, due dates, invoice status, consent flags and which invoices were
+/// Public: who owes whom, due dates, invoice status, clearing peers and which invoices were
 /// cleared together. Every firm in a cleared loop learns the loop minimum, because it sees
 /// its own invoice go down by that amount.
 contract Netting is ZamaBscConfig {
@@ -65,7 +68,7 @@ contract Netting is ZamaBscConfig {
 
     mapping(uint256 => Invoice) private _invoices;
     mapping(uint256 => address[]) private _viewers;
-    mapping(address => bool) public clearingConsent;
+    mapping(address => mapping(address => bool)) public trusts; // firm => peer => may share a loop
     mapping(address => euint64) private _clearedTotal;
     mapping(address => bool) public isIssuer;
 
@@ -79,7 +82,7 @@ contract Netting is ZamaBscConfig {
     event InvoiceClosed(uint256 indexed id);
     event InvoicePaid(uint256 indexed id);
     event InvoiceShared(uint256 indexed id, address indexed viewer);
-    event ConsentSet(address indexed firm, bool on);
+    event PeerSet(address indexed firm, address indexed peer, bool on);
     event CycleCleared(uint256 indexed cycleId, uint256[] ids);
     event IssuerSet(address indexed issuer);
 
@@ -98,7 +101,7 @@ contract Netting is ZamaBscConfig {
     error BadLength(uint256 length);
     error NotACycle(uint256 index);
     error DuplicateInvoice(uint256 id);
-    error NoConsent(address firm);
+    error NotTrusted(address firm, address peer);
     error HandleNotAllowed();
     error TooManyViewers(uint256 id);
     error AlreadyViewer(uint256 id, address viewer);
@@ -206,10 +209,12 @@ contract Netting is ZamaBscConfig {
 
     // ------------------------------------------------------------------ clearing
 
-    /// @notice CLR-3. Turns clearing on or off for the caller's invoices.
-    function setClearingConsent(bool on) external {
-        clearingConsent[msg.sender] = on;
-        emit ConsentSet(msg.sender, on);
+    /// @notice CLR-3. Lets (or stops) the caller's invoices be cleared in loops with `peers`.
+    function setClearingPeers(address[] calldata peers, bool on) external {
+        for (uint256 i; i < peers.length; ++i) {
+            trusts[msg.sender][peers[i]] = on;
+            emit PeerSet(msg.sender, peers[i], on);
+        }
     }
 
     /// @notice CLR-1, CLR-2. Clears one loop of invoices. Anyone can call this.
@@ -220,6 +225,7 @@ contract Netting is ZamaBscConfig {
         if (k < 2 || k > MAX_CYCLE) revert BadLength(k);
 
         euint64[] memory values = new euint64[](k);
+        address[] memory firms = new address[](k); // creditor of ids[i]; every firm is one
         for (uint256 i; i < k; ++i) {
             uint256 id = ids[i];
             for (uint256 j; j < i; ++j) {
@@ -229,9 +235,14 @@ contract Netting is ZamaBscConfig {
             if (a.status != Status.Active) revert BadStatus(id, a.status);
             Invoice storage b = _invoices[ids[(i + 1) % k]];
             if (a.creditor != b.debtor) revert NotACycle(i);
-            if (!clearingConsent[a.debtor]) revert NoConsent(a.debtor);
-            if (!clearingConsent[a.creditor]) revert NoConsent(a.creditor);
+            firms[i] = a.creditor;
             values[i] = a.outstanding;
+        }
+        // ponytail: k^2 trust reads (240 at k = 16); fine at MAX_CYCLE, revisit if it grows
+        for (uint256 i; i < k; ++i) {
+            for (uint256 j; j < k; ++j) {
+                if (firms[i] != firms[j] && !trusts[firms[i]][firms[j]]) revert NotTrusted(firms[i], firms[j]);
+            }
         }
 
         euint64 m = _minTree(values);

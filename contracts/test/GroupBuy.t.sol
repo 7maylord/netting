@@ -117,6 +117,21 @@ contract GroupBuyTest is NettingBase {
         groupBuy.openPool(t, deadline, 30);
     }
 
+    /// L-1 regression. If a higher tier could cost more per unit, the supplier could join from a
+    /// second address to push the pool total over it, and bill every member at the dearer price.
+    function test_Open_RevertsOnPriceNotFalling() public {
+        GroupBuy.Tier[] memory t = _tiers3();
+        t[1].unitPrice = t[0].unitPrice; // equal
+        vm.prank(supplier);
+        vm.expectRevert(GroupBuy.BadTiers.selector);
+        groupBuy.openPool(t, deadline, 30);
+        t = _tiers3();
+        t[2].unitPrice = 1e12; // dearer than tier 2
+        vm.prank(supplier);
+        vm.expectRevert(GroupBuy.BadTiers.selector);
+        groupBuy.openPool(t, deadline, 30);
+    }
+
     function test_Open_RevertsOnZeroQtyOrPrice() public {
         GroupBuy.Tier[] memory t = _tiers3();
         t[0].minQty = 0;

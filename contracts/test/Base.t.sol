@@ -80,15 +80,25 @@ abstract contract NettingBase is TestFhevm {
         return plaintextOf(h);
     }
 
+    /// The firm accepts every named firm in these tests as a clearing peer.
     function consent(address firm) internal {
+        address[] memory peers = new address[](6);
+        (peers[0], peers[1], peers[2], peers[3], peers[4], peers[5]) = (ada, musa, chidi, bola, supplier, outsider);
         vm.prank(firm);
-        netting.setClearingConsent(true);
+        netting.setClearingPeers(peers, true);
     }
 
+    /// Every firm in `firms` accepts every other one as a clearing peer.
     function consentAll(address[] memory firms) internal {
         for (uint256 i; i < firms.length; ++i) {
-            consent(firms[i]);
+            vm.prank(firms[i]);
+            netting.setClearingPeers(firms, true);
         }
+    }
+
+    function one(address a) internal pure returns (address[] memory r) {
+        r = new address[](1);
+        r[0] = a;
     }
 
     function ids2(uint256 a, uint256 b) internal pure returns (uint256[] memory r) {

@@ -308,7 +308,7 @@ contract ClearingTest is NettingBase {
     function test_Clear_RevertsWithoutAnyConsent() public {
         uint256 a = issueActive(ada, musa, 10);
         uint256 b = issueActive(musa, ada, 10);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NoConsent.selector, musa));
+        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, ada, musa));
         netting.clear(ids2(a, b));
     }
 
@@ -318,7 +318,7 @@ contract ClearingTest is NettingBase {
         uint256 c = issueActive(chidi, musa, 30);
         consent(ada);
         consent(chidi);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NoConsent.selector, musa));
+        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, musa, ada));
         netting.clear(ids3(a, b, c));
     }
 
@@ -328,8 +328,45 @@ contract ClearingTest is NettingBase {
         consent(ada);
         consent(musa);
         vm.prank(ada);
-        netting.setClearingConsent(false);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NoConsent.selector, ada));
+        netting.setClearingPeers(one(musa), false);
+        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, ada, musa));
+        netting.clear(ids2(a, b));
+    }
+
+    /// M-1 regression. Every firm in a cleared loop learns the loop minimum. Ada and musa trust
+    /// each other, not chidi. Chidi is owed by musa and owes ada, so it can build the loop
+    /// chidi -> ada -> musa -> chidi. Under a global consent flag that cleared, and chidi saw its
+    /// own invoice drop by 5: the exact amount ada owes musa, an invoice chidi is not party to.
+    function test_Clear_RevertsWhenAFirmDoesNotTrustAThirdParty() public {
+        uint256 x = issueActive(ada, chidi, 100); // chidi owes ada
+        uint256 y = issueActive(musa, ada, 5); // ada owes musa: the private invoice
+        uint256 z = issueActive(chidi, musa, 100); // musa owes chidi
+        vm.prank(ada);
+        netting.setClearingPeers(one(musa), true);
+        vm.prank(musa);
+        netting.setClearingPeers(one(ada), true);
+        consent(chidi); // the attacker trusts everyone; that does not help it
+
+        vm.prank(chidi);
+        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, ada, chidi));
+        netting.clear(ids3(x, y, z));
+        assertEq(outstanding(x), 100); // chidi learned nothing
+
+        // Once ada and musa both accept chidi, the same loop clears.
+        consent(ada);
+        consent(musa);
+        netting.clear(ids3(x, y, z));
+        assertEq(outstanding(x), 95);
+        assertEq(outstanding(y), 0);
+    }
+
+    /// Trust is one-way: musa trusting ada does not let ada clear with musa.
+    function test_Clear_RevertsOnOneWayTrust() public {
+        uint256 a = issueActive(ada, musa, 10);
+        uint256 b = issueActive(musa, ada, 10);
+        vm.prank(musa);
+        netting.setClearingPeers(one(ada), true);
+        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, ada, musa));
         netting.clear(ids2(a, b));
     }
 

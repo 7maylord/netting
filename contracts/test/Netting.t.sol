@@ -213,13 +213,15 @@ contract NettingInvoiceTest is NettingBase {
 
     // ---------------------------------------------------------------- consent
 
-    function test_Consent_SetAndUnset() public {
-        vm.expectEmit(true, false, false, true);
-        emit Netting.ConsentSet(ada, true);
-        consent(ada);
-        assertTrue(netting.clearingConsent(ada));
+    function test_Peers_SetAndUnset() public {
+        vm.expectEmit(true, true, false, true);
+        emit Netting.PeerSet(ada, musa, true);
         vm.prank(ada);
-        netting.setClearingConsent(false);
-        assertFalse(netting.clearingConsent(ada));
+        netting.setClearingPeers(one(musa), true);
+        assertTrue(netting.trusts(ada, musa));
+        assertFalse(netting.trusts(musa, ada)); // one-way
+        vm.prank(ada);
+        netting.setClearingPeers(one(musa), false);
+        assertFalse(netting.trusts(ada, musa));
     }
 }
