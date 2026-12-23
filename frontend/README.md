@@ -9,7 +9,26 @@ cp .env.example .env.local   # fill in what you have
 pnpm dev                     # http://localhost:3000
 ```
 
-Checks: `pnpm lint`, `pnpm typecheck`, `pnpm build`.
+Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`. The tests and scripts need Node 22.18 or later.
+
+## Clearing bot
+
+```sh
+pnpm clear:once --dry-run    # print the loops that can be cleared; sends nothing, needs no key
+pnpm clear:once              # clear one round of loops
+```
+
+The bot reads the public graph (who owes whom, never an amount), picks loops shortest first with each invoice used once, and calls `clear` for each. Anyone can run it. It needs `CLEARER_PRIVATE_KEY` in `.env.local`: a wallet that holds only test BNB for gas. It never clears the same loop twice, and it sends nothing if it could not read the full clearing history. It exits with code 1 if a loop failed.
+
+Limit: the bot cannot see that an invoice is already at 0, so a different loop through that invoice can cost gas and move nothing.
+
+## Smoke test on testnet
+
+```sh
+pnpm smoke                   # about 70 seconds
+```
+
+Three firms bill each other in a loop, clear it, decrypt what is left, and one of them pays. Every number is checked, and so is that the third firm cannot read an invoice it is not on. It needs `TEST_PK_A`, `TEST_PK_B` and `TEST_PK_C` in `.env.test.local`: testnet wallets with a little test BNB. It closes its invoices at the end.
 
 ## Modes
 
@@ -24,6 +43,7 @@ Checks: `pnpm lint`, `pnpm typecheck`, `pnpm build`.
 | `NEXT_PUBLIC_PAY_TOKEN`, `NEXT_PUBLIC_NETTING`, `NEXT_PUBLIC_GROUP_BUY` | Live mode | `contracts/deployments/97.json` after `forge script script/Deploy.s.sol` |
 | `NEXT_PUBLIC_DEPLOY_BLOCK` | Full clearing history | The deploy transaction's block |
 | `NEXT_PUBLIC_BSC_TESTNET_RPC` | Optional | Any BSC testnet RPC |
+| `CLEARER_PRIVATE_KEY` | Clearing bot only | A new wallet with test BNB for gas |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET` | Shared firm names, pool names, clearing log | Supabase project settings; `openssl rand -base64 32` |
 
 Supabase: run `supabase/migrations/20261222000000_netting.sql` in the SQL editor. The database holds no amounts.

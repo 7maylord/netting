@@ -31,7 +31,7 @@ Reuse from Paynyx: `foundry.toml`, `remappings.txt`, `package.json` versions, `M
      transfers       v           |
                  +--------+   +--+--------------+
                  | ERC7984 |   | clearer bot     |  reads events, finds loops (off chain)
-                 | token   |   | (scripts/)      |
+                 | token   |   | (frontend/)     |
                  +--------+   +-----------------+
 
  Browser: Next.js + Zama SDK encrypts inputs and decrypts handles the user may read.
@@ -222,18 +222,19 @@ Defaults on testnet: 20,000,000 HCU per transaction, 5,000,000 HCU sequential de
 
 Every estimate must be measured with `resetHCU()` / `lastHCU()` in `test/HCU.t.sol`, as in Paynyx. Tests assert `transaction < 20M` and `maxHandle < 5M` for `clear` with k = 16 and `invoiceBatch` with n = 20.
 
-## 5. Clearer bot (`scripts/clearer.ts`)
+## 5. Clearer bot (`frontend/scripts/clearer.ts`)
 
 Why off chain: finding loops in a graph has no fixed cost, so it cannot run in a transaction. The contract only checks a loop, which is cheap and fixed. The graph is public, so anyone can run the bot, and the bot never needs an amount.
 
 Steps:
 
-1. Read `InvoiceIssued`, `InvoiceAccepted`, `InvoiceClosed`, `InvoiceRejected` and `PeerSet` from the last checkpoint. Keep a local graph: node = firm, edge debtor to creditor = one active invoice (keep edge ids; parallel edges allowed).
+1. Read every invoice head with `invoiceOf`, and the `PeerSet` and `CycleCleared` events from the deploy block. Stop if the events could not be read in full. Build the graph: node = firm, edge debtor to creditor = one active invoice (keep edge ids; parallel edges allowed).
 2. Drop edges whose two firms do not accept each other. After step 3, drop loops where some firm has not accepted every other firm in the loop.
-3. Find simple cycles up to length 16 with Johnson's algorithm, bounded by length.
+3. Find simple cycles up to length 16 with a depth-first search, bounded by length. Skip a cycle that was cleared before: one of its invoices is at 0 for good, so clearing it again moves nothing.
 4. Pick cycles greedily: shortest first, each invoice used at most once per round. Amounts are unknown, so short loops are the best guess (fewer firms, less gas).
-5. Send `clear(ids)` for each picked cycle. Wait for the receipt, then continue.
-6. Save the checkpoint block to a JSON file.
+5. Send `clear(ids)` for each picked cycle. Wait for the receipt, then continue. A loop that fails does not stop the next one.
+
+The bot keeps no checkpoint file: each run rebuilds its state from the chain.
 
 Run modes: `pnpm clear:once` by hand; GitHub Actions on a schedule (copy the Paynyx workflow pattern, off unless a variable is set) (P1). The bot key holds only test BNB for gas.
 
@@ -278,15 +279,15 @@ Foundry (`contracts/test`):
 
 Scripts:
 
-- `scripts/smoke-testnet.ts`: on BSC testnet, five wallets: faucet, consent, three invoices in a loop, clear, decrypt and check the numbers, one payment.
-- `scripts/clearer.test.ts`: cycle finder on fixed graphs.
+- `frontend/scripts/smoke-testnet.ts`: on BSC testnet, three wallets: three invoices in a loop, clearing peers, clear, decrypt and check the numbers, one payment.
+- `frontend/lib/loops.test.mjs`, `frontend/scripts/clearer.test.mjs`: cycle finder on fixed graphs, event reader, one bot round.
 
 ## 8. Deployment
 
 1. `forge script script/Deploy.s.sol --rpc-url bsc_testnet --account <keystore> --broadcast`: deploy `NettingToken`, `Netting`, `GroupBuy`; `netting.setIssuer(groupBuy)`. Write addresses to `contracts/deployments/97.json`.
 2. Verify on BscScan.
-3. Copy ABIs to `frontend/lib/abi` and `scripts/abi`.
-4. `pnpm smoke` in `scripts`.
+3. Copy ABIs to `frontend/lib/abi.ts`.
+4. `pnpm smoke` in `frontend`.
 5. Deploy the frontend to Vercel with `NEXT_PUBLIC_*` addresses and the Privy app id.
 
 ## 9. Security notes
@@ -306,7 +307,6 @@ netting/
   README.md
   docs/        PRD.md  TRD.md  IMPLEMENTATION_PLAN.md
   contracts/   foundry.toml  src/  test/  script/  deployments/
-  scripts/     clearer.ts  smoke-testnet.ts  abi/
-  frontend/    app/  components/  lib/
+  frontend/    app/  components/  lib/  scripts/ (clearer.ts  smoke-testnet.ts)
   .github/workflows/clearer.yml
 ```
