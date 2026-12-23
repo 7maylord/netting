@@ -42,7 +42,7 @@ export default function NewPool() {
     if (i > 0 && t && parsed[i - 1] && t.unitPrice >= parsed[i - 1]!.unitPrice) problems.push(`Tier ${i + 1} must be cheaper per unit than tier ${i}.`);
   });
   const d = Number(days), c = Number(credit);
-  if (!(d > 0 && d <= 60)) problems.push("The pool stays open 1 to 60 days.");
+  if (!(d > 0 && d <= 60)) problems.push("The pool must stay open for more than 0 and at most 60 days.");
   if (!(c >= 0 && c <= 365 && Number.isInteger(c))) problems.push("Credit is 0 to 365 whole days.");
 
   const open = async () => {
