@@ -1,0 +1,39 @@
+name: clearing bot
+
+# Clears loops that are ready (frontend/scripts/clearer.ts). Needs two repository secrets:
+#   CLEARER_PRIVATE_KEY  a wallet that holds only test BNB for gas
+#   BSC_TESTNET_RPC      a BSC testnet RPC that serves event logs
+on:
+  schedule:
+    - cron: "7,37 * * * *" # every 30 minutes, away from the busy full hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: clearing-bot # two runs at once would send the same loop twice
+
+jobs:
+  clear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0, pinned: this job holds a key
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm clear:once
+        env:
+          NEXT_PUBLIC_NETTING: "0x560889972eAEa4675EfB5d31c76612fc89647004"
+          NEXT_PUBLIC_DEPLOY_BLOCK: "149998426"
+          BSC_TESTNET_RPC: ${{ secrets.BSC_TESTNET_RPC }}
+          CLEARER_PRIVATE_KEY: ${{ secrets.CLEARER_PRIVATE_KEY }}

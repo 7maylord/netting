@@ -20,6 +20,8 @@ pnpm clear:once              # clear one round of loops
 
 The bot reads the public graph (who owes whom, never an amount), picks loops shortest first with each invoice used once, and calls `clear` for each. Anyone can run it. It needs `CLEARER_PRIVATE_KEY` in `.env.local`: a wallet that holds only test BNB for gas. It never clears the same loop twice, and it sends nothing if it could not read the full clearing history. It exits with code 1 if a loop failed.
 
+On GitHub it runs every 30 minutes ([clearing-bot.yml](../.github/workflows/clearing-bot.yml)), or at once from the Actions tab. It needs the repository secrets `CLEARER_PRIVATE_KEY` and `BSC_TESTNET_RPC`. The contract address and deploy block are in that file: change them after a redeploy.
+
 Limit: the bot cannot see that an invoice is already at 0, so a different loop through that invoice can cost gas and move nothing.
 
 ## Smoke test on testnet
