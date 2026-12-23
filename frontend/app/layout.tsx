@@ -9,9 +9,9 @@ import "./globals.css";
 import Providers from "./providers";
 
 export const metadata: Metadata = {
-  title: { default: "Netting · debts that go round in a circle cancel out", template: "%s · Netting" },
+  title: { default: "Netting · private trade financing", template: "%s · Netting" },
   description:
-    "Small firms pool orders, owe each other on encrypted invoices, and clear debt loops with no money moved. Built on BNB Smart Chain with Zama FHE.",
+    "Private trade financing for small firms: buy together on supplier credit, clear debts that go in a circle, and pay what is left. Every amount stays encrypted.",
   applicationName: "Netting",
 };
 

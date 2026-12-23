@@ -162,9 +162,11 @@ export async function decryptMany(account: Address, items: { handle: Hex; contra
   for (let k = 0; k < todo.length; k += 50) {
     const sdk = await getSdk(account);
     const chunk = todo.slice(k, k + 50);
-    const res = await sdk.decryption.decryptValues(
-      chunk.map((c) => ({ encryptedValue: c.handle, contractAddress: c.contract })),
-    );
+    const res = await sdk.decryption
+      .decryptValues(chunk.map((c) => ({ encryptedValue: c.handle, contractAddress: c.contract })))
+      .catch((e) => {
+        throw /not entitled to decrypt/.test(String(e?.message)) ? new Error("Refused. This wallet is not allowed to read this amount, so it stays encrypted.") : e;
+      });
     for (const c of chunk) out[c.handle] = BigInt(res[c.handle] as bigint);
   }
   return out;

@@ -41,8 +41,8 @@ export default function Home() {
         <div className="hero-copy">
           <h1>Clear invoices that cancel out, without showing <span className="dyed">your books</span></h1>
           <p className="lede">
-            When firms owe each other in a loop, Netting takes the smallest debt off every invoice in it, so everyone has less to pay. Amounts stay
-            encrypted. Only the two firms on an invoice can read them.
+            Netting is private trade financing for small firms. Buy stock together on supplier credit, clear debts that go in a circle, and pay what is
+            left. Amounts stay encrypted, and only the two firms on an invoice can read them.
           </p>
           <div className="row">
             {live && !me ? (

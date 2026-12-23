@@ -19,7 +19,7 @@ export default function Providers({ children }: { children: ReactNode }) {
           <TopBar />
           <main id="main">{children}</main>
           <footer className="foot">
-            <span>Netting: private trade credit on BNB Smart Chain, encrypted with Zama FHE.</span>
+            <span>Netting: private trade financing on BNB Smart Chain, encrypted with Zama FHE.</span>
             <span>BNB Privacy Hackathon, Zama track</span>
           </footer>
         </div>
