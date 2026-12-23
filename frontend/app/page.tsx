@@ -2,30 +2,34 @@
 
 import Link from "next/link";
 import LoopExample from "@/components/LoopExample";
+import Step from "@/components/Step";
 import Veil from "@/components/Veil";
 import { useNet } from "@/lib/net";
 import { useWallet } from "@/lib/wallet";
 
 const STEPS = [
   {
+    art: "pool",
     href: "/market",
     title: "Buy together",
     text: "Shops join a supplier's pool with private order sizes. The contract checks the total against the supplier's price tiers and shows only which tier was reached.",
     go: "Browse group buys",
   },
   {
+    art: "loop",
     href: "/concord",
     title: "Clear what cancels out",
     text: "Anyone can find loops in the public list of who owes whom. The contract takes the smallest amount in a loop off every invoice in it. No money moves.",
     go: "See loops to clear",
   },
   {
+    art: "pay",
     href: "/settle",
     title: "Pay what is left",
     text: "Pay the rest of an invoice in a confidential stablecoin. The chain shows that a payment happened, not how much it was.",
     go: "Pay an invoice",
   },
-];
+] as const;
 
 export default function Home() {
   const { live, me } = useNet();
@@ -35,7 +39,7 @@ export default function Home() {
     <>
       <section className="hero rise">
         <div className="hero-copy">
-          <h1>Clear invoices that cancel out, without showing your books</h1>
+          <h1>Clear invoices that cancel out, without showing <span className="dyed">your books</span></h1>
           <p className="lede">
             When firms owe each other in a loop, Netting takes the smallest debt off every invoice in it, so everyone has less to pay. Amounts stay
             encrypted. Only the two firms on an invoice can read them.
@@ -62,13 +66,7 @@ export default function Home() {
         <h2>How a trade runs on Netting</h2>
         <ol className="moves">
           {STEPS.map((s) => (
-            <li key={s.href}>
-              <h3>{s.title}</h3>
-              <p className="muted">{s.text}</p>
-              <Link className="linkish" href={s.href}>
-                {s.go}
-              </Link>
-            </li>
+            <Step key={s.href} {...s} />
           ))}
         </ol>
       </section>

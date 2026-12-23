@@ -3,7 +3,7 @@
 /**
  * Live mode plumbing: BSC testnet (chain 97) + Zama FHEVM.
  * Encryption and decryption run in the browser with @zama-fhe/sdk (web relayer).
- * The SDK loads only when a live action runs, so Demo mode stays light.
+ * The SDK loads after sign-in in live mode only, so Demo mode stays light.
  */
 import {
   BaseError,
@@ -19,7 +19,7 @@ import {
   type WalletClient,
 } from "viem";
 import { bscTestnet } from "viem/chains";
-import { RPC } from "./env";
+import { LIVE, RPC } from "./env";
 
 export const publicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC) });
 
@@ -52,6 +52,7 @@ export async function connectInjected(): Promise<Address> {
   const accounts = (await eth.request({ method: "eth_requestAccounts" })) as Address[];
   await ensureBscTestnet(eth);
   setActiveProvider(eth);
+  prepareEncryption(accounts[0]);
   return accounts[0];
 }
 
@@ -83,6 +84,7 @@ export function walletClientFor(account: Address): WalletClient {
 // ---------------------------------------------------------------- FHE (lazy)
 
 type Sdk = {
+  relayer: { encryptValues: (p: { values: []; contractAddress: Address; userAddress: Address; options: { signal: AbortSignal } }) => Promise<unknown> };
   encrypt: (p: {
     values: { value: bigint; type: "euint64" }[];
     contractAddress: Address;
@@ -125,6 +127,19 @@ async function getSdk(account: Address): Promise<Sdk> {
     sdkPromise = null;
   });
   return sdkPromise;
+}
+
+/**
+ * Does the slow part of the first encryption (worker, key files, on-chain key check) right after sign-in.
+ * The SDK has no call for this. It finishes that setup before it looks at the signal, so a request that
+ * is already aborted does the setup and stops: nothing is encrypted or sent. Any failure is left for
+ * the first real encryption, which runs the setup again and reports it.
+ */
+export function prepareEncryption(account: Address) {
+  if (!LIVE) return;
+  getSdk(account)
+    .then((sdk) => sdk.relayer.encryptValues({ values: [], contractAddress: account, userAddress: account, options: { signal: AbortSignal.abort() } }))
+    .catch(() => {});
 }
 
 const ZERO = /^0x0+$/;

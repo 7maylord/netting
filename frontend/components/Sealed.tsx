@@ -2,10 +2,11 @@
 
 import { money } from "@/lib/format";
 import { curSign, toggleCurrency, useFx } from "@/lib/fx";
+import Decode from "./Decode";
 
 /**
  * An encrypted amount. Sealed, it is dyed over with an adire pattern.
- * When the owner decrypts it, the dye washes off from left to right.
+ * When the owner decrypts it, the dye washes off from left to right and the figure decodes.
  * A money amount (no `format`) can be clicked to show it in USDC or naira, at the live rate.
  */
 export default function Sealed({
@@ -39,7 +40,7 @@ export default function Sealed({
     >
       <span className="dye" aria-hidden="true" />
       <span className="lock" aria-hidden="true">{label}</span>
-      <span className="val" aria-hidden={!open}>{open ? text : `${curSign()}00,000`}</span>
+      <span className="val" aria-hidden={!open}>{open ? <Decode text={text} /> : `${curSign()}00,000`}</span>
     </span>
   );
 }

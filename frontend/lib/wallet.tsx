@@ -75,7 +75,7 @@ function PrivyBridge({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { setActiveProvider } = await import("./chain");
+      const { setActiveProvider, prepareEncryption } = await import("./chain");
       if (!ready || !authenticated || !walletsReady || wallets.length === 0) {
         if (ready && !authenticated) {
           setActiveProvider(null);
@@ -91,6 +91,7 @@ function PrivyBridge({ children }: { children: ReactNode }) {
         const provider = await w.getEthereumProvider();
         if (cancelled) return;
         setActiveProvider(provider as unknown as Parameters<typeof setActiveProvider>[0]);
+        prepareEncryption(w.address as Address);
         setAccount(w.address as Address);
         setError(null);
         settle(w.address as Address);

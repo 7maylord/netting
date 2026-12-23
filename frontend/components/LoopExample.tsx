@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { money } from "@/lib/format";
 import { useFx } from "@/lib/fx";
+import Decode from "./Decode";
 
 /**
  * The worked example on the landing page: three firms, three invoices, before and after clearing.
@@ -96,7 +97,7 @@ export default function LoopExample() {
                 <line {...{ x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 }} className={gone ? "gone" : ""} strokeWidth={gone ? 2 : 2 + Number((v * 10n) / (4n * M))} markerEnd={gone ? undefined : "url(#tip)"} />
                 <rect x={l.mx - 52} y={l.my - 17} width={104} height={34} rx={8} />
                 <text className="amount" x={l.mx} y={l.my + 6}>
-                  {gone ? "Cleared" : money(v, true)}
+                  <Decode text={gone ? "Cleared" : money(v, true)} />
                 </text>
               </g>
             );
