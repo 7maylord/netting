@@ -20,7 +20,18 @@ export type Invoice = {
   status: InvoiceStatus;
   poolId: number;
   viewers: Address[];
+  handle?: string; // the ciphertext of what is left. It changes with every payment and clearing.
 };
+
+/** A decrypted value and the ciphertext it came from. Once the chain holds another one, the value is out of date. */
+export type Reading = { value: bigint; handle: string };
+export type Amounts = { original: bigint; outstanding: bigint; handle: string };
+
+/** Decrypted invoice amounts without those whose ciphertext has changed since. */
+export function stillCurrent(read: Record<number, Amounts>, invoices: Invoice[]): Record<number, Amounts> {
+  const now = new Map(invoices.map((i) => [i.id, i.handle]));
+  return Object.fromEntries(Object.entries(read).filter(([id, a]) => (now.get(Number(id)) ?? a.handle) === a.handle));
+}
 
 export type Tier = { minQty: bigint; unitPrice: bigint };
 
@@ -48,6 +59,7 @@ export type Snapshot = {
   peersStale?: boolean; // the event index could not catch up: loops may be missing, already cleared, or revert
   cycles: Cycle[];
   now: number; // unix seconds (sim clock or chain time)
+  mine?: { cleared: string; balance: string }; // ciphertexts of the caller's own totals
 };
 
 export type Firm = { address: Address; name: string; trade?: string };

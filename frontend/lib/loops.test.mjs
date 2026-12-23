@@ -7,6 +7,7 @@ process.env.NEXT_PUBLIC_DEPLOY_BLOCK = "1000";
 const { findLoops } = await import("./graph.ts");
 const { peerIndex } = await import("./peers.ts");
 const { nettingAbi } = await import("./abi.ts");
+const { stillCurrent } = await import("./types.ts");
 
 const inv = (id, debtor, creditor) => ({ id, debtor, creditor, status: 2, dueDate: 0, poolId: 0, viewers: [] });
 const ids = (loops) => loops.map((l) => [...l.ids].sort((a, b) => a - b));
@@ -51,4 +52,44 @@ test("clearing history survives a failed read and a node that serves a block's l
   await read(1120n);
   chain.push(cycleLog(1119, 2, [4, 5])); // was missing when 1119 was first read
   assert.deepEqual(seen(await read(1121n)), [[1, [1, 2, 3]], [2, [4, 5]]]); // and #1 is not listed twice
+});
+
+// The first page load waits for this. One range at a time takes minutes once the contract is weeks old.
+test("weeks of blocks are read many ranges at a time, and events still apply in block order", async () => {
+  const chain = [cycleLog(60_000, 1, [1, 2]), cycleLog(4_500_000, 2, [3, 4])];
+  let rounds = 0;
+  let open = 0;
+  const read = peerIndex(async (from, to) => {
+    if (to - from >= 50_000n) throw new Error("exceed maximum block range: 50000");
+    if (open++ === 0) rounds++;
+    await new Promise((r) => setTimeout(r, from < 100_000n ? 5 : 0)); // the oldest range answers last
+    open--;
+    return chain.filter((l) => l.blockNumber >= from && l.blockNumber <= to);
+  });
+  const r = await read(4_600_000n); // about 24 days of BSC testnet
+  assert.equal(r.complete, true);
+  assert.deepEqual(r.cycles.map((c) => c.id), [1, 2]);
+  assert.ok(rounds <= 12, `${rounds} rounds of requests`);
+});
+
+test("a range that fails in the middle of a round is read again, not skipped", async () => {
+  const chain = [cycleLog(60_000, 1, [1, 2]), cycleLog(160_000, 2, [3, 4])];
+  let failed = false;
+  const read = peerIndex(async (from, to) => {
+    if (!failed && from > 50_000n) {
+      failed = true;
+      throw new Error("rate limited");
+    }
+    return chain.filter((l) => l.blockNumber >= from && l.blockNumber <= to);
+  });
+  const r = await read(200_000n);
+  assert.equal(r.complete, true);
+  assert.deepEqual(r.cycles.map((c) => c.id), [1, 2]);
+});
+
+// A firm decrypts $150, then the other firm pays $100. Showing $150 as if it were current is wrong.
+test("a decrypted amount is dropped once its ciphertext on chain has changed", () => {
+  const read = { 1: { original: 400n, outstanding: 150n, handle: "0xaa" }, 2: { original: 9n, outstanding: 9n, handle: "0xbb" }, 3: { original: 5n, outstanding: 5n, handle: "0xcc" } };
+  const now = [{ ...inv(1, "0xa", "0xb"), handle: "0xdd" }, { ...inv(2, "0xb", "0xc"), handle: "0xbb" }];
+  assert.deepEqual(Object.keys(stillCurrent(read, now)), ["2", "3"]); // #3 was just issued: not in this snapshot yet
 });

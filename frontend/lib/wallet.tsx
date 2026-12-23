@@ -63,6 +63,7 @@ function PrivyBridge({ children }: { children: ReactNode }) {
   }, []);
 
   const { login } = useLogin({
+    onComplete: () => setConnecting(false), // the effect below takes over; without a wallet, the button must work again
     onError: (code) => {
       setConnecting(false);
       if (code !== "exited_auth_flow") setError(`Sign-in failed (${code}).`);
@@ -107,17 +108,32 @@ function PrivyBridge({ children }: { children: ReactNode }) {
     };
   }, [ready, authenticated, walletsReady, wallets, user?.wallet?.address, settle]);
 
+  // Privy's login() refuses until a render has seen the logout, so it cannot follow it directly.
+  const again = useRef(false);
+  useEffect(() => {
+    if (!again.current || !ready || authenticated) return;
+    again.current = false;
+    login();
+  }, [ready, authenticated, login]);
+
   const connect = useCallback(() => {
     if (account) return Promise.resolve(account);
     setError(null);
+    setConnecting(true);
     return new Promise<Address | null>((resolve) => {
       waiters.current.push(resolve);
-      if (!authenticated) {
-        setConnecting(true);
-        login();
-      }
+      if (!authenticated) return login();
+      // Privy can remember the user with no usable wallet: the extension disconnected, or the session
+      // came from another app on this origin. Start a fresh sign-in, which connects or makes one.
+      again.current = true;
+      logout().catch((e) => {
+        again.current = false;
+        setConnecting(false);
+        setError(`Sign-in failed: ${msg(e)}`);
+        settle(null);
+      });
     });
-  }, [account, authenticated, login]);
+  }, [account, authenticated, login, logout, settle]);
 
   const disconnect = useCallback(async () => {
     const { setActiveProvider } = await import("./chain");
@@ -130,7 +146,7 @@ function PrivyBridge({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ mode: "privy", ready, account, label, connecting, error, connect, disconnect }}
+      value={{ mode: "privy", ready: ready && (!authenticated || walletsReady), account, label, connecting, error, connect, disconnect }}
     >
       {children}
     </Ctx.Provider>

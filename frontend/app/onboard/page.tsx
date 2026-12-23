@@ -65,7 +65,7 @@ export default function Onboard() {
                     Email or an existing wallet. Privy makes a wallet for you if you have none. Netting runs on BSC testnet.
                   </p>
                   <div className="row">
-                    <button className="btn red" onClick={() => void wallet.connect()} disabled={wallet.connecting}>
+                    <button className="btn red" onClick={() => void wallet.connect()} disabled={wallet.connecting || !wallet.ready}>
                       {wallet.connecting ? "Signing in…" : "Sign in"}
                     </button>
                   </div>

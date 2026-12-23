@@ -8,7 +8,7 @@
  * State lives in localStorage, so a refresh keeps it.
  */
 import type { Address } from "viem";
-import type { Cycle, Invoice, Pool, Snapshot, Tier } from "../types";
+import type { Amounts, Cycle, Invoice, Pool, Snapshot, Tier } from "../types";
 import { InvoiceStatus, MemberState, PoolState } from "../types";
 import { missingTrust } from "../graph";
 import { ADA, BAYO, CHIDI, MUSA, NGOZI } from "./demo";
@@ -188,7 +188,8 @@ export class SimEngine implements Engine {
     return p;
   }
 
-  async snapshot(): Promise<Snapshot> {
+  // No ciphertexts here, so the value itself stands in for its handle. Only the staleness check reads it.
+  async snapshot(me?: Address | null): Promise<Snapshot> {
     return {
       invoices: this.s.invoices.map((i) => ({
         id: i.id,
@@ -198,6 +199,7 @@ export class SimEngine implements Engine {
         status: i.status,
         poolId: i.poolId,
         viewers: [...i.viewers],
+        handle: i.outstanding,
       })),
       pools: this.s.pools.map((p) => ({
         id: p.id,
@@ -216,6 +218,7 @@ export class SimEngine implements Engine {
       trust: Object.fromEntries(Object.entries(this.s.trust).map(([f, p]) => [f, [...p]])),
       cycles: this.s.cycles.map((c) => ({ ...c, ids: [...c.ids] })),
       now: this.now(),
+      mine: me ? { cleared: this.s.cleared[lc(me)] ?? "0", balance: this.s.balances[lc(me)] ?? "0" } : undefined,
     };
   }
 
@@ -223,24 +226,26 @@ export class SimEngine implements Engine {
 
   async revealInvoices(me: Address, ids: number[], step?: Step) {
     await this.decrypting(step);
-    const out: Record<number, { original: bigint; outstanding: bigint }> = {};
+    const out: Record<number, Amounts> = {};
     for (const id of ids) {
       const i = this.inv(id);
       const ok = [i.creditor, i.debtor, ...i.viewers].some((a) => lc(a) === lc(me));
       if (!ok) throw new Error(`You may not decrypt invoice #${id}. Only its two firms and viewers they add can.`);
-      out[id] = { original: BigInt(i.original), outstanding: BigInt(i.outstanding) };
+      out[id] = { original: BigInt(i.original), outstanding: BigInt(i.outstanding), handle: i.outstanding };
     }
     return out;
   }
 
   async revealCleared(me: Address, step?: Step) {
     await this.decrypting(step);
-    return BigInt(this.s.cleared[lc(me)] ?? "0");
+    const handle = this.s.cleared[lc(me)] ?? "0";
+    return { value: BigInt(handle), handle };
   }
 
   async revealBalance(me: Address, step?: Step) {
     await this.decrypting(step);
-    return BigInt(this.s.balances[lc(me)] ?? "0");
+    const handle = this.s.balances[lc(me)] ?? "0";
+    return { value: BigInt(handle), handle };
   }
 
   async revealOrder(me: Address, poolId: number, member: Address, step?: Step) {
@@ -291,7 +296,7 @@ export class SimEngine implements Engine {
       outstanding: String(amount),
     });
     this.save();
-    return id;
+    return { id, handle: String(amount) };
   }
 
   async accept(me: Address, id: number, step?: Step) {

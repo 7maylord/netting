@@ -35,12 +35,12 @@ export default function NewInvoice() {
   const send = async () => {
     if (!ok || !me || !engine || !debtor || !units) return;
     setSealing(true);
-    const id = await run(`Billing ${nameOf(debtor)}`, (step) => engine.issue(me, debtor, units!, dueUnix, step));
+    const made = await run(`Billing ${nameOf(debtor)}`, (step) => engine.issue(me, debtor, units!, dueUnix, step));
     setSealing(false);
-    if (id) {
-      remember({ amounts: { [id]: { original: units, outstanding: units } } });
+    if (made) {
+      remember({ amounts: { [made.id]: { original: units, outstanding: units, handle: made.handle } } });
       await refresh();
-      router.push(`/invoice/${id}`);
+      router.push(`/invoice/${made.id}`);
     }
   };
 

@@ -63,21 +63,6 @@ body {
   overflow-x: hidden;
 }
 
-@media (pointer: fine) {
-  body.needle,
-  body.needle a,
-  body.needle button,
-  body.needle [role="button"],
-  body.needle label {
-    cursor: none;
-  }
-  body.needle input,
-  body.needle textarea,
-  body.needle select {
-    cursor: text;
-  }
-}
-
 a {
   color: inherit;
 }
@@ -134,8 +119,7 @@ button {
 
 /* ---------------------------------------------------------------- canvases */
 
-.loom-canvas,
-.thread-canvas {
+.loom-canvas {
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -144,9 +128,6 @@ button {
 }
 .loom-canvas {
   z-index: 0;
-}
-.thread-canvas {
-  z-index: 90;
 }
 
 .cloth {

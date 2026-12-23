@@ -1,5 +1,5 @@
 import type { Address } from "viem";
-import type { Snapshot, Tier } from "../types";
+import type { Amounts, Reading, Snapshot, Tier } from "../types";
 
 /** Reports each step of a long action ("Encrypting in your browser", "Waiting for the chain"). */
 export type Step = (label: string) => void;
@@ -18,9 +18,9 @@ export interface Engine {
   snapshot(me?: Address | null): Promise<Snapshot>;
 
   // decryption: each throws if the caller may not decrypt
-  revealInvoices(me: Address, ids: number[], step?: Step): Promise<Record<number, { original: bigint; outstanding: bigint }>>;
-  revealCleared(me: Address, step?: Step): Promise<bigint>;
-  revealBalance(me: Address, step?: Step): Promise<bigint>;
+  revealInvoices(me: Address, ids: number[], step?: Step): Promise<Record<number, Amounts>>;
+  revealCleared(me: Address, step?: Step): Promise<Reading>;
+  revealBalance(me: Address, step?: Step): Promise<Reading>;
   revealOrder(me: Address, poolId: number, member: Address, step?: Step): Promise<bigint>;
 
   // firm
@@ -28,7 +28,7 @@ export interface Engine {
   faucet(me: Address, amount: bigint, step?: Step): Promise<void>;
 
   // invoices
-  issue(me: Address, debtor: Address, amount: bigint, dueDate: number, step?: Step): Promise<number | undefined>;
+  issue(me: Address, debtor: Address, amount: bigint, dueDate: number, step?: Step): Promise<{ id: number; handle: string } | undefined>;
   accept(me: Address, id: number, step?: Step): Promise<void>;
   reject(me: Address, id: number, step?: Step): Promise<void>;
   close(me: Address, id: number, step?: Step): Promise<void>;

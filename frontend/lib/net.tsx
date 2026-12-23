@@ -9,12 +9,10 @@ import type { Address } from "viem";
 import { LIVE } from "./env";
 import { DEMO_FIRMS, DEMO_POOL_META, CHIDI } from "./engine/demo";
 import type { Engine, Step } from "./engine/types";
-import { EMPTY, type Firm, type PoolMeta, type Snapshot } from "./types";
+import { EMPTY, stillCurrent, type Amounts, type Firm, type PoolMeta, type Reading, type Snapshot } from "./types";
 import { loadRate, useFx, type Fx } from "./fx";
 import { useWallet } from "./wallet";
 import { short } from "./format";
-
-type Amounts = { original: bigint; outstanding: bigint };
 
 export type Activity = { id: number; label: string; step: string; state: "run" | "ok" | "err"; error?: string };
 
@@ -27,12 +25,12 @@ type NetCtx = {
   loading: boolean;
   loadError: string | null;
   refresh: () => Promise<void>;
-  // decrypted this session, for `me` only
+  // decrypted this session, for `me` only; an amount, total or balance that changed on chain is dropped
   amounts: Record<number, Amounts>;
   cleared: bigint | null;
   balance: bigint | null;
   orders: Record<string, bigint>; // `${poolId}:${member}`
-  remember: (patch: Partial<{ amounts: Record<number, Amounts>; cleared: bigint; balance: bigint; orders: Record<string, bigint> }>) => void;
+  remember: (patch: Partial<{ amounts: Record<number, Amounts>; cleared: Reading; balance: Reading; orders: Record<string, bigint> }>) => void;
   // directory
   firms: Record<string, Firm>;
   nameOf: (a?: string) => string;
@@ -68,8 +66,8 @@ export function NetProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [amounts, setAmounts] = useState<Record<number, Amounts>>({});
-  const [cleared, setCleared] = useState<bigint | null>(null);
-  const [balance, setBalance] = useState<bigint | null>(null);
+  const [cleared, setCleared] = useState<Reading | null>(null);
+  const [balance, setBalance] = useState<Reading | null>(null);
   const [orders, setOrders] = useState<Record<string, bigint>>({});
   const [firms, setFirms] = useState<Record<string, Firm>>({});
   const [poolMeta, setPoolMeta] = useState<Record<number, PoolMeta>>({});
@@ -97,7 +95,11 @@ export function NetProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!engine) return;
     try {
-      setSnap(await engine.snapshot(me));
+      const s = await engine.snapshot(me);
+      setSnap(s);
+      setAmounts((c) => stillCurrent(c, s.invoices));
+      setCleared((c) => (c && c.handle === s.mine?.cleared ? c : null));
+      setBalance((c) => (c && c.handle === s.mine?.balance ? c : null));
       setLoadError(null);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
@@ -246,8 +248,8 @@ export function NetProvider({ children }: { children: ReactNode }) {
       loadError,
       refresh,
       amounts,
-      cleared,
-      balance,
+      cleared: cleared && cleared.value,
+      balance: balance && balance.value,
       orders,
       remember,
       firms,

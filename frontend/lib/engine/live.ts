@@ -11,7 +11,7 @@ import { decryptMany, encrypt64, publicClient, publicDecrypt, read, write } from
 import { ADDR } from "../env";
 import { trustFrom } from "../graph";
 import { INDEX_EVENTS, peerIndex } from "../peers";
-import type { Invoice, InvoiceStatus, MemberState, Pool, PoolState, Snapshot, Tier } from "../types";
+import type { Amounts, Invoice, InvoiceStatus, MemberState, Pool, PoolState, Snapshot, Tier } from "../types";
 import type { ClearResult, Engine, Step } from "./types";
 
 const lc = (a: string) => a.toLowerCase();
@@ -31,21 +31,27 @@ export class LiveEngine implements Engine {
   kind = "live" as const;
 
   async snapshot(me?: Address | null): Promise<Snapshot> {
-    const { netting, groupBuy } = need();
-    const [invoiceCount, poolCount, block] = await Promise.all([
+    const { netting, groupBuy, token } = need();
+    const [invoiceCount, poolCount, block, cleared, balance] = await Promise.all([
       read<bigint>(netting, nettingAbi, "invoiceCount"),
       read<bigint>(groupBuy, groupBuyAbi, "poolCount"),
       publicClient.getBlock(),
+      me ? read<Hex>(netting, nettingAbi, "clearedTotalOf", [me]) : null,
+      me ? read<Hex>(token, tokenAbi, "confidentialBalanceOf", [me]) : null,
     ]);
 
     const ids = Array.from({ length: Number(invoiceCount) }, (_, i) => BigInt(i + 1));
-    const [heads, viewers] = await Promise.all([
+    const [heads, viewers, handles] = await Promise.all([
       publicClient.multicall({
         contracts: ids.map((id) => ({ address: netting, abi: nettingAbi, functionName: "invoiceOf", args: [id] }) as const),
         allowFailure: false,
       }),
       publicClient.multicall({
         contracts: ids.map((id) => ({ address: netting, abi: nettingAbi, functionName: "viewersOf", args: [id] }) as const),
+        allowFailure: false,
+      }),
+      publicClient.multicall({
+        contracts: ids.map((id) => ({ address: netting, abi: nettingAbi, functionName: "outstandingOf", args: [id] }) as const),
         allowFailure: false,
       }),
     ]);
@@ -59,6 +65,7 @@ export class LiveEngine implements Engine {
         status: status as InvoiceStatus,
         poolId,
         viewers: [...(viewers[n] as readonly Address[])],
+        handle: handles[n] as Hex,
       };
     });
 
@@ -123,7 +130,7 @@ export class LiveEngine implements Engine {
       trust[lc(me)] = trustFrom(mine, flags)[lc(me)] ?? [];
     }
 
-    return { invoices, pools, trust, peersStale: !complete, cycles, now: Number(block.timestamp) };
+    return { invoices, pools, trust, peersStale: !complete, cycles, now: Number(block.timestamp), mine: cleared && balance ? { cleared, balance } : undefined };
   }
 
   // ---------------------------------------------------------------- decryption
@@ -139,9 +146,9 @@ export class LiveEngine implements Engine {
     });
     step?.("Sign once to decrypt in your browser");
     const clear = await decryptMany(me, (handles as Hex[]).map((h) => ({ handle: h, contract: netting })));
-    const out: Record<number, { original: bigint; outstanding: bigint }> = {};
+    const out: Record<number, Amounts> = {};
     ids.forEach((id, n) => {
-      out[id] = { original: clear[handles[2 * n] as Hex], outstanding: clear[handles[2 * n + 1] as Hex] };
+      out[id] = { original: clear[handles[2 * n] as Hex], outstanding: clear[handles[2 * n + 1] as Hex], handle: handles[2 * n + 1] as Hex };
     });
     return out;
   }
@@ -150,14 +157,14 @@ export class LiveEngine implements Engine {
     const { netting } = need();
     const h = await read<Hex>(netting, nettingAbi, "clearedTotalOf", [me]);
     step?.("Sign once to decrypt in your browser");
-    return (await decryptMany(me, [{ handle: h, contract: netting }]))[h];
+    return { value: (await decryptMany(me, [{ handle: h, contract: netting }]))[h], handle: h };
   }
 
   async revealBalance(me: Address, step?: Step) {
     const { token } = need();
     const h = await read<Hex>(token, tokenAbi, "confidentialBalanceOf", [me]);
     step?.("Sign once to decrypt in your browser");
-    return (await decryptMany(me, [{ handle: h, contract: token }]))[h];
+    return { value: (await decryptMany(me, [{ handle: h, contract: token }]))[h], handle: h };
   }
 
   async revealOrder(me: Address, poolId: number, member: Address, step?: Step) {
@@ -204,7 +211,7 @@ export class LiveEngine implements Engine {
     const { handle, proof } = await encrypt64(me, netting, amount);
     const r = await this.send(me, netting, nettingAbi, "issue", [debtor, handle, proof, BigInt(dueDate)], step);
     const ev = parseEventLogs({ abi: nettingAbi, logs: r.logs, eventName: "InvoiceIssued" })[0];
-    return ev ? Number(ev.args.id) : undefined;
+    return ev ? { id: Number(ev.args.id), handle } : undefined;
   }
 
   async accept(me: Address, id: number, step?: Step) {

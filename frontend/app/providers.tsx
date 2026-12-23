@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { WalletProvider } from "@/lib/wallet";
 import { NetProvider } from "@/lib/net";
 import Loom from "@/components/Loom";
-import Thread from "@/components/Thread";
 import TopBar from "@/components/TopBar";
 import LoomNav from "@/components/LoomNav";
 import Shuttle from "@/components/Shuttle";
@@ -28,7 +27,6 @@ export default function Providers({ children }: { children: ReactNode }) {
         </div>
         <LoomNav />
         <Shuttle />
-        <Thread />
       </NetProvider>
     </WalletProvider>
   );
