@@ -20,7 +20,7 @@ const ROWS = [
 export default function Privacy() {
   return (
     <>
-      <header className="page-head">
+      <header className="page-head rise">
         <h1>Who can read what</h1>
         <p className="lede">
           Netting uses fully homomorphic encryption (FHE) from Zama. The contract adds, subtracts, takes the minimum and compares encrypted numbers

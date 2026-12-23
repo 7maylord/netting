@@ -111,7 +111,7 @@ async function getSdk(account: Address): Promise<Sdk> {
       import("@zama-fhe/sdk/viem"),
       import("@zama-fhe/sdk/chains"),
     ]);
-    const chain = { ...chains.bscTestnet, network: RPC } as const;
+    const chain = { ...chains.bscTestnet, network: RPC, relayerUrl: `${window.location.origin}/api/zama` } as const;
     const config = createConfig({
       chains: [chain],
       publicClient: publicClient as never,

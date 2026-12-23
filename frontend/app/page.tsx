@@ -33,7 +33,7 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero">
+      <section className="hero rise">
         <div className="hero-copy">
           <h1>Clear invoices that cancel out, without showing your books</h1>
           <p className="lede">

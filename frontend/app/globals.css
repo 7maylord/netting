@@ -115,7 +115,16 @@ button {
 
 /* ---------------------------------------------------------------- frame */
 
+.loom-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+}
+
 .frame {
+  position: relative;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -527,8 +536,14 @@ textarea.input {
     radial-gradient(circle, transparent 0 4px, rgba(239, 232, 218, 0.22) 4.4px 5.2px, transparent 5.6px);
   background-size: 9px 9px, 18px 18px;
   background-position: 0 0, 4px 5px;
-  transition: clip-path 0.25s var(--ease);
+  transition: clip-path 0.5s var(--ease);
   clip-path: inset(0 0 0 0);
+  animation: dye-drift 12s linear infinite;
+}
+@keyframes dye-drift {
+  to {
+    background-position: 9px 0, 22px 5px;
+  }
 }
 .sealed .val {
   position: relative;
@@ -1401,10 +1416,38 @@ ol.history {
 }
 .example svg {
   width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.example .firm {
+  cursor: grab;
+}
+.example .halo {
+  fill: none;
+  stroke: var(--cotton-dim);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+  transition: stroke 0.2s;
+}
+.example .lit .halo {
+  stroke: var(--kola);
+  stroke-width: 3;
+}
+.example .trace {
+  fill: none;
+  stroke: var(--kola);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 9;
+  pointer-events: none;
+}
+.example-hint {
+  margin: 0;
+  min-height: 3.1em;
 }
 .example line {
   stroke: var(--madder);
-  transition: stroke-width 0.25s var(--ease);
+  transition: stroke-width 0.6s var(--ease);
 }
 .example line.gone {
   stroke: var(--cotton-dim);
@@ -1471,6 +1514,18 @@ ol.history {
   .example,
   .moves {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- page fade-in */
+
+.rise {
+  animation: rise 0.45s var(--ease) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 

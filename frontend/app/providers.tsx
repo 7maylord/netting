@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { WalletProvider } from "@/lib/wallet";
 import { NetProvider } from "@/lib/net";
+import Loom from "@/components/Loom";
 import TopBar from "@/components/TopBar";
 import Shuttle from "@/components/Shuttle";
 
@@ -10,6 +11,7 @@ export default function Providers({ children }: { children: ReactNode }) {
   return (
     <WalletProvider>
       <NetProvider>
+        <Loom />
         <div className="frame">
           <a className="skip" href="#main">
             Skip to content

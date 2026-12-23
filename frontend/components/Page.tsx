@@ -6,7 +6,7 @@ import { useWallet } from "@/lib/wallet";
 
 export function PageHead({ title, lede, right }: { title: ReactNode; lede?: ReactNode; right?: ReactNode }) {
   return (
-    <header className="page-head">
+    <header className="page-head rise">
       <div className="page-head-row">
         <h1>{title}</h1>
         {right && <div className="row">{right}</div>}

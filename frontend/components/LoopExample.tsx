@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { money } from "@/lib/format";
 import { useFx } from "@/lib/fx";
 
-/** The worked example on the landing page: three firms, three invoices, before and after clearing. */
+/**
+ * The worked example on the landing page: three firms, three invoices, before and after clearing.
+ * Drag from one firm through the others and back to clear the loop; the buttons do the same.
+ */
 const M = 1_000_000n * 1_000_000n; // 1m in base units
 const FIRMS = {
   Chidi: { trade: "Shop", x: 280, y: 74, tone: "#D2452E" },
@@ -12,6 +15,9 @@ const FIRMS = {
   Musa: { trade: "Trucking", x: 92, y: 330, tone: "#7FA7D9" },
 };
 type Name = keyof typeof FIRMS;
+type Point = { x: number; y: number };
+const NAMES = Object.keys(FIRMS) as Name[];
+const firmAt = (p: Point) => NAMES.find((n) => Math.hypot(FIRMS[n].x - p.x, FIRMS[n].y - p.y) < 50);
 const INVOICES: { from: Name; to: Name; owed: bigint }[] = [
   { from: "Chidi", to: "Ada", owed: 4n * M },
   { from: "Ada", to: "Musa", owed: 3n * M },
@@ -31,19 +37,53 @@ function line(a: Name, b: Name) {
 export default function LoopExample() {
   useFx(); // re-render when the shown currency or the rate changes
   const [after, setAfter] = useState(false);
+  const svg = useRef<SVGSVGElement>(null);
+  const [visited, setVisited] = useState<Name[]>([]);
+  const [tip, setTip] = useState<Point | null>(null);
+
+  // A touch on a firm is a drag; anywhere else it scrolls the page. CSS touch-action does nothing on
+  // shapes inside an svg, and React's own touch handlers cannot call preventDefault.
+  useEffect(() => {
+    const el = svg.current!;
+    const claim = (e: TouchEvent) => (e.target as Element).closest(".firm") && e.preventDefault();
+    el.addEventListener("touchstart", claim, { passive: false });
+    return () => el.removeEventListener("touchstart", claim);
+  }, []);
+
+  const show = (cleared: boolean) => {
+    setAfter(cleared);
+    setVisited([]);
+    setTip(null);
+  };
+  const start = (n: Name, e: PointerEvent) => {
+    if (after) return;
+    svg.current?.setPointerCapture(e.pointerId);
+    setVisited([n]);
+    setTip(FIRMS[n]);
+  };
+  const drag = (e: PointerEvent) => {
+    if (!visited.length) return;
+    const r = svg.current!.getBoundingClientRect();
+    const p = { x: ((e.clientX - r.left) / r.width) * 560, y: ((e.clientY - r.top) / r.height) * 420 };
+    const n = firmAt(p);
+    if (n && n === visited[0] && visited.length === NAMES.length) return show(true);
+    setTip(p);
+    if (n && !visited.includes(n)) setVisited([...visited, n]);
+  };
+  const drop = () => visited.length > 0 && show(false);
   const left = (owed: bigint) => (after ? owed - MIN : owed);
   return (
     <div className="example panel">
       <div className="example-graph">
         <div className="tabs" role="group" aria-label="Show the example">
-          <button aria-pressed={!after} onClick={() => setAfter(false)}>
+          <button aria-pressed={!after} onClick={() => show(false)}>
             Before clearing
           </button>
-          <button aria-pressed={after} onClick={() => setAfter(true)}>
+          <button aria-pressed={after} onClick={() => show(true)}>
             After clearing
           </button>
         </div>
-        <svg viewBox="0 0 560 420" role="img" aria-label={INVOICES.map((i) => `${i.from} owes ${i.to} ${money(left(i.owed), true)}`).join(". ")}>
+        <svg ref={svg} viewBox="0 0 560 420" onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop} role="img" aria-label={INVOICES.map((i) => `${i.from} owes ${i.to} ${money(left(i.owed), true)}`).join(". ")}>
           <defs>
             <marker id="tip" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto">
               <path d="M0 0 L10 5 L0 10 z" fill="#D2452E" />
@@ -61,8 +101,10 @@ export default function LoopExample() {
               </g>
             );
           })}
-          {Object.entries(FIRMS).map(([name, f]) => (
-            <g key={name}>
+          {visited.length > 0 && tip && <polyline className="trace" points={[...visited.map((n) => FIRMS[n]), tip].map((p) => `${p.x},${p.y}`).join(" ")} />}
+          {NAMES.map((name) => ({ name, ...FIRMS[name] })).map(({ name, ...f }) => (
+            <g key={name} className={`${after ? "" : "firm"} ${visited.includes(name) ? "lit" : ""}`} onPointerDown={(e) => start(name, e)}>
+              <circle className="halo" cx={f.x} cy={f.y} r={36} />
               <circle cx={f.x} cy={f.y} r={28} fill={f.tone} />
               <text x={f.x} y={f.y + (f.y < 200 ? -42 : 54)}>
                 {name}
@@ -80,6 +122,9 @@ export default function LoopExample() {
             </g>
           ))}
         </svg>
+        <p className="example-hint muted" aria-live="polite">
+          {after ? `Cleared. Every invoice went down by ${money(MIN, true)}, and no money moved.` : "Drag from one firm through the others and back to clear the loop."}
+        </p>
       </div>
       <table className="figures-table">
         <caption>Example: three firms that owe each other</caption>
