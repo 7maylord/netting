@@ -1,10 +1,8 @@
-// Run: pnpm test. Node strips the types; the hook only adds the ".ts" that Next resolves by itself.
+// Run: pnpm test
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { encodeAbiParameters, encodeEventTopics } from "viem";
 
-registerHooks({ resolve: (s, c, next) => next(/^\.\.?\/[^.]+$/.test(s) ? `${s}.ts` : s, c) });
 process.env.NEXT_PUBLIC_DEPLOY_BLOCK = "1000";
 const { findLoops } = await import("./graph.ts");
 const { peerIndex } = await import("./peers.ts");
