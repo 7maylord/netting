@@ -39,7 +39,7 @@ export default function Concord() {
         await log(r.txHash);
         setZapped((z) => [...z, ...l.ids]);
       }
-      await new Promise((r) => setTimeout(r, 1400));
+      await new Promise((r) => setTimeout(r, 600));
       setZapped([]);
       setSel(0);
       await refresh();
@@ -62,13 +62,8 @@ export default function Concord() {
   return (
     <>
       <PageHead
-        kicker="Clearing · Concordia, goddess of agreement"
-        title={
-          <>
-            Find the loops. <em>Cut the smallest thread.</em>
-          </>
-        }
-        lede="This is the public picture: who owes whom, with no amounts. A loop of debts can be cleared by anyone. The contract finds the smallest amount in the loop under encryption and takes it off every invoice. Each firm's net position stays the same."
+        title="Clearing"
+        lede="Find invoices that go round in a loop and clear them without moving money. The smallest amount comes off every invoice in the loop, so no firm's net position changes."
       />
       <NeedMe why="clear loops">
         <div className="concord">
@@ -76,7 +71,7 @@ export default function Concord() {
             <LoopGraph selected={current?.ids ?? []} zapped={zapped} />
           </div>
           <aside style={{ display: "grid", gap: 18 }}>
-            <div className="panel hem" style={{ display: "grid", gap: 14 }}>
+            <div className="panel" style={{ display: "grid", gap: 14 }}>
               <button className="switch" role="switch" aria-checked={myOn} onClick={toggle} disabled={!me || (!myOn && partners.length === 0)}>
                 <span className="track">
                   <span className="knob" />
@@ -99,10 +94,10 @@ export default function Concord() {
                       onClick={() =>
                         me &&
                         engine &&
-                        run("Unsealing your cleared total", async (s) => remember({ cleared: await engine.revealCleared(me, s) }))
+                        run("Decrypting your cleared total", async (s) => remember({ cleared: await engine.revealCleared(me, s) }))
                       }
                     >
-                      Unseal
+                      Show amount
                     </button>
                   )}
                 </span>
@@ -146,7 +141,6 @@ export default function Concord() {
               {current && (
                 <button className="btn red" onClick={() => clearLoops([current])}>
                   Clear this loop
-                  <span className="stitch" />
                 </button>
               )}
             </div>

@@ -39,20 +39,15 @@ export default function Onboard() {
   return (
     <>
       <PageHead
-        kicker="Your firm · Portunus, keeper of the gate"
-        title={
-          <>
-            Four knots to <em>join the loom.</em>
-          </>
-        }
-        lede="Sign in, give your firm a name others will recognise, decide whether your invoices may be cleared in loops, and get test tokens to pay with."
-        right={<span className="mono small muted">{done} of 4 tied</span>}
+        title="Set up your firm"
+        lede="Sign in, name your firm, choose whether your invoices can be cleared, and get test tokens to pay with."
+        right={<span className="muted">{done} of 4 done</span>}
       />
       <div className="steps">
         <article className={`stepcard ${steps[0] ? "done" : ""}`}>
           <span className="knotnum">1</span>
           <div className="body">
-            <h3>{live ? "Sign in with Privy" : "Pick the firm you stand in"}</h3>
+            <h3>{live ? "Sign in with Privy" : "Choose a demo firm"}</h3>
             {live ? (
               me ? (
                 <p className="muted small" style={{ margin: 0 }}>
@@ -200,8 +195,8 @@ export default function Onboard() {
                 Mint 1m {sym}
               </button>
               {balance === null && me && (
-                <button className="linkish" onClick={() => engine && run("Unsealing your balance", async (s) => remember({ balance: await engine.revealBalance(me, s) }))}>
-                  Unseal balance
+                <button className="linkish" onClick={() => engine && run("Decrypting your balance", async (s) => remember({ balance: await engine.revealBalance(me, s) }))}>
+                  Show balance
                 </button>
               )}
             </div>

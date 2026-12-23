@@ -7,7 +7,6 @@ import type { Address } from "viem";
 import { Bead, Who } from "@/components/Bead";
 import Ladder, { countdown } from "@/components/Ladder";
 import { NeedMe, PageHead } from "@/components/Page";
-import PressSeal from "@/components/PressSeal";
 import Sealed from "@/components/Sealed";
 import { dateOf, money, same } from "@/lib/format";
 import { useNet } from "@/lib/net";
@@ -16,14 +15,15 @@ import { MemberState, POOL_STATE_NAME, PoolState } from "@/lib/types";
 export default function PoolPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const { me, snap, poolMeta, engine, run, refresh, orders, remember, nameOf, live } = useNet();
+  const { me, snap, poolMeta, engine, run, refresh, orders, remember, nameOf, live, activity } = useNet();
+  const busy = activity?.state === "run";
   const [qty, setQty] = useState("");
   const pool = snap.pools.find((p) => p.id === id);
 
   if (!pool) {
     return (
       <>
-        <PageHead kicker="Market · pool" title={<>Pool #{params.id}</>} />
+        <PageHead title={`Pool #${params.id}`} />
         <NeedMe why="see this pool">
           <div className="empty">
             There is no pool #{params.id}. <Link href="/market">Back to the market</Link>
@@ -62,7 +62,7 @@ export default function PoolPage() {
   const unsealMine = () =>
     me &&
     engine &&
-    run("Unsealing your order", async (step) => {
+    run("Decrypting your order", async (step) => {
       const v = await engine.revealOrder(me, id, me, step);
       remember({ orders: { [`${id}:${me.toLowerCase()}`]: v } });
     });
@@ -70,7 +70,7 @@ export default function PoolPage() {
   const unsealOrders = () =>
     me &&
     engine &&
-    run("Unsealing your buyers' orders", async (step) => {
+    run("Decrypting your buyers' orders", async (step) => {
       const out: Record<string, bigint> = {};
       for (const m of pool.members.filter((x) => pool.invoiceOf[x.toLowerCase()])) {
         out[`${id}:${m.toLowerCase()}`] = await engine.revealOrder(me, id, m as Address, step);
@@ -81,13 +81,13 @@ export default function PoolPage() {
   return (
     <>
       <PageHead
-        kicker={`Market · pool #${id} · ${POOL_STATE_NAME[pool.state]}`}
-        title={<>{meta?.product ?? `Pool #${id}`}</>}
+        title={meta?.product ?? `Pool #${id}`}
+        right={<span className="pill">{POOL_STATE_NAME[pool.state]}</span>}
         lede={meta?.note}
       />
       <NeedMe why="join this pool">
         <div className="grid-2" style={{ alignItems: "start" }}>
-          <section className="panel hem" style={{ display: "grid", gap: 18 }}>
+          <section className="panel" style={{ display: "grid", gap: 18 }}>
             <div className="row" style={{ justifyContent: "space-between" }}>
               <Who address={pool.supplier} sub="supplier" />
               <span className="clock small muted">
@@ -96,13 +96,13 @@ export default function PoolPage() {
             </div>
             <Ladder pool={pool} unit={unit} />
             <div className="row" style={{ justifyContent: "space-between" }}>
-              <span className="fog">pool total: sealed for everyone, the supplier too</span>
+              <span className="fog">Nobody can read the pool total, not even the supplier</span>
               {pool.state === PoolState.Succeeded && <span className="pill ok">Tier {pool.tierReached} reached</span>}
               {pool.state === PoolState.Failed && <span className="pill failed">No tier reached</span>}
             </div>
             <div>
               <div className="hint" style={{ marginBottom: 8 }}>
-                Members ({pool.activeMembers}) · order sizes stay sealed
+                Members ({pool.activeMembers}). Order sizes are private.
               </div>
               <div className="members">
                 {pool.members.length === 0 && <span className="muted small">Nobody has joined yet.</span>}
@@ -130,23 +130,23 @@ export default function PoolPage() {
                 <h3>This is your pool</h3>
                 <p className="muted small">
                   You cannot join it. You see each order only after the pool succeeds and that order is turned into an invoice, because you must deliver
-                  it. The total stays sealed even for you.
+                  it. Nobody can read the total, not even you.
                 </p>
                 {Object.keys(pool.invoiceOf).length > 0 && (
                   <button className="btn ghost" onClick={unsealOrders}>
-                    Unseal your buyers&apos; orders
+                    Show your buyers&apos; orders
                   </button>
                 )}
               </div>
             ) : pool.state === PoolState.Open && beforeDeadline ? (
-              <div className="panel hem" style={{ display: "grid", gap: 14 }}>
-                <h3>{isMember ? "Your sealed order" : "Join with a sealed order"}</h3>
+              <div className="panel" style={{ display: "grid", gap: 14 }}>
+                <h3>{isMember ? "Your order" : "Join this pool"}</h3>
                 {isMember && (
                   <div className="row">
                     <Sealed value={myOrder} size="mid" format={(v) => `${v.toLocaleString()} ${unit}s`} />
                     {myOrder === undefined && (
                       <button className="linkish" onClick={unsealMine}>
-                        Unseal
+                        Show order
                       </button>
                     )}
                   </div>
@@ -166,12 +166,13 @@ export default function PoolPage() {
                   </div>
                 )}
                 <div className="row">
-                  <PressSeal
-                    disabled={!qOk || !me}
-                    onSeal={() =>
+                  <button
+                    className="btn red"
+                    disabled={busy || !qOk || !me}
+                    onClick={() =>
                       engine &&
                       me &&
-                      act(isMember ? "Changing your sealed order" : `Joining pool #${id}`, async (s) => {
+                      act(isMember ? "Changing your order" : `Joining pool #${id}`, async (s) => {
                         if (isMember) await engine.changeOrder(me, id, q!, s);
                         else await engine.join(me, id, q!, s);
                         remember({ orders: { [`${id}:${me.toLowerCase()}`]: q! } });
@@ -179,8 +180,8 @@ export default function PoolPage() {
                       })
                     }
                   >
-                    {isMember ? "Hold to reseal" : "Hold to seal my order"}
-                  </PressSeal>
+                    {isMember ? "Change my order" : "Join the pool"}
+                  </button>
                   {isMember && (
                     <button className="btn ghost" onClick={() => engine && me && act("Cancelling your order", (s) => engine.cancelOrder(me, id, s))}>
                       Cancel my order
@@ -206,7 +207,7 @@ export default function PoolPage() {
               <div className="panel">
                 <h3>The window has closed</h3>
                 <p className="muted small">
-                  Anyone can close the pool now. The contract compares the sealed total with each tier and makes only the tier number decryptable.
+                  Anyone can close the pool now. The contract compares the encrypted total with each tier and makes only the tier number decryptable.
                 </p>
                 <button className="btn red" onClick={() => engine && me && act(`Closing pool #${id}`, (s) => engine.closePool(me, id, s))}>
                   Close the pool
@@ -216,10 +217,10 @@ export default function PoolPage() {
 
             {pool.state === PoolState.Closing && (
               <div className="panel">
-                <h3>Reveal the tier, only the tier</h3>
+                <h3>Reveal the tier</h3>
                 <p className="muted small">
                   The Zama KMS decrypts the tier number in public and signs a proof. The contract checks the proof and records the tier. The total stays
-                  sealed.
+                  private.
                 </p>
                 <button className="btn red" onClick={() => engine && me && act(`Finalizing pool #${id}`, (s) => engine.finalizePool(me, id, s))}>
                   Reveal the tier
@@ -243,7 +244,7 @@ export default function PoolPage() {
             {myInvoice ? (
               <div className="panel">
                 <h3>Your invoice is ready</h3>
-                <p className="muted small">You owe {nameOf(pool.supplier)} for your order at the tier price. The amount is sealed for everyone but the two of you.</p>
+                <p className="muted small">You owe {nameOf(pool.supplier)} for your order at the tier price. Only the two of you can read the amount.</p>
                 <Link className="btn" href={`/invoice/${myInvoice}`}>
                   Open invoice #{myInvoice}
                 </Link>

@@ -53,7 +53,7 @@ export default function Veil() {
                 {typeof r.value === "string" ? (
                   <span className="mono">{r.value}</span>
                 ) : (
-                  <Sealed value={can ? r.value : null} format={r.fmt} label={r.who === "none" ? "nobody" : "sealed"} />
+                  <Sealed value={can ? r.value : null} format={r.fmt} label={r.who === "none" ? "nobody" : "encrypted"} />
                 )}
               </div>
             </div>

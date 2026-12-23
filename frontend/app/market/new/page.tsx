@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { NeedMe, PageHead } from "@/components/Page";
-import PressSeal from "@/components/PressSeal";
 import { money, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
 
@@ -61,17 +60,12 @@ export default function NewPool() {
   return (
     <>
       <PageHead
-        kicker="Market · open a pool"
-        title={
-          <>
-            Sell at volume, <em>keep buyers&apos; orders private.</em>
-          </>
-        }
-        lede="Set up to three public price tiers. Shops join with sealed order sizes. You see each order only if the pool reaches a tier, because you must deliver."
+        title="Open a pool"
+        lede="Set up to three public price tiers. Shops join with private order sizes. You see each order only if the pool reaches a tier."
       />
       <NeedMe why="open a pool">
         <div className="grid-2" style={{ alignItems: "start" }}>
-          <div className="panel hem" style={{ display: "grid", gap: 18 }}>
+          <div className="panel" style={{ display: "grid", gap: 18 }}>
             <label className="field">
               <span>Product</span>
               <input className="input" value={product} onChange={(e) => setProduct(e.target.value)} placeholder="Long-grain parboiled rice" maxLength={80} />
@@ -132,9 +126,9 @@ export default function NewPool() {
               </label>
             </div>
             {problems.length > 0 && <p className="err">{problems[0]}</p>}
-            <PressSeal onSeal={open} disabled={busy || problems.length > 0}>
-              {busy ? "Opening…" : "Hold to open the pool"}
-            </PressSeal>
+            <button className="btn red" style={{ justifySelf: "start" }} onClick={open} disabled={busy || problems.length > 0}>
+              {busy ? "Opening…" : "Open the pool"}
+            </button>
           </div>
           <div className="panel">
             <span className="kicker">Preview</span>

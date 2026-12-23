@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import InvoiceStrip from "@/components/InvoiceStrip";
+import Sealed from "@/components/Sealed";
 import { NeedMe, PageHead } from "@/components/Page";
 import { money, same } from "@/lib/format";
 import { useNet } from "@/lib/net";
@@ -11,7 +12,7 @@ import { InvoiceStatus } from "@/lib/types";
 const order = (s: number) => (s === InvoiceStatus.Proposed ? 0 : s === InvoiceStatus.Active ? 1 : 2);
 
 export default function LedgerPage() {
-  const { me, snap, amounts, engine, run, remember, nameOf } = useNet();
+  const { me, snap, amounts, engine, run, remember } = useNet();
   const [face, setFace] = useState<"recv" | "pay">("recv");
 
   const recv = useMemo(
@@ -29,14 +30,12 @@ export default function LedgerPage() {
   const owed = sum(recv);
   const owing = sum(pay);
   const net = owed !== null && owing !== null ? owed - owing : null;
-  // the weight slides toward the heavier face: top = owed to you, bottom = you owe
-  const tilt = net === null || owed === null || owing === null || owed + owing === 0n ? 50 : 50 - Number((net * 40n) / (owed + owing));
   const toAccept = pay.filter((i) => i.status === InvoiceStatus.Proposed);
 
   const unsealAll = () =>
     me &&
     engine &&
-    run(`Unsealing ${mine.length} invoices for ${nameOf(me)}`, async (step) => {
+    run(`Decrypting ${mine.length} invoices`, async (step) => {
       const out = await engine.revealInvoices(me, mine.map((i) => i.id), step);
       remember({ amounts: out });
     });
@@ -44,22 +43,16 @@ export default function LedgerPage() {
   return (
     <>
       <PageHead
-        kicker="Ledger · Janus, who looks both ways"
-        title={
-          <>
-            Two faces of <em>one book.</em>
-          </>
-        }
-        lede="One face shows what other firms owe you, the other what you owe. Everyone can see that these invoices exist. Only you and the other firm can read the amounts."
+        title="Ledger"
+        lede="What other firms owe you, and what you owe them. Only you and the other firm can read an amount."
         right={
           me && (
             <>
               <button className="btn ghost" onClick={unsealAll} disabled={!sealedLeft}>
-                {sealedLeft ? `Unseal all ${sealedLeft}` : "All unsealed"}
+                {sealedLeft ? "Show amounts" : "Amounts shown"}
               </button>
               <Link className="btn red" href="/invoice/new">
                 Bill a firm
-                <span className="stitch" />
               </Link>
             </>
           )
@@ -72,11 +65,31 @@ export default function LedgerPage() {
               <b>{toAccept.length}</b> new {toAccept.length === 1 ? "invoice waits" : "invoices wait"} for you to accept or reject.
             </span>
             <Link className="btn small" href={`/invoice/${toAccept[0].id}`}>
-              Look at #{toAccept[0].id}
+              Review #{toAccept[0].id}
             </Link>
           </div>
         )}
-        <div className="janus-switch" role="group" aria-label="Which face">
+        <dl className="totals">
+          <div>
+            <dt>Owed to you</dt>
+            <dd>
+              <Sealed value={owed} size="mid" />
+            </dd>
+          </div>
+          <div>
+            <dt>You owe</dt>
+            <dd>
+              <Sealed value={owing} size="mid" />
+            </dd>
+          </div>
+          <div>
+            <dt>Net position</dt>
+            <dd>
+              <Sealed value={net} size="mid" format={(v) => `${v >= 0n ? "+" : "−"}${money(v >= 0n ? v : -v)}`} />
+            </dd>
+          </div>
+        </dl>
+        <div className="janus-switch" role="group" aria-label="Which invoices">
           <button aria-pressed={face === "recv"} onClick={() => setFace("recv")}>
             Owed to you ({recv.length})
           </button>
@@ -88,41 +101,14 @@ export default function LedgerPage() {
           <section className="janus-face recv" aria-label="Owed to you">
             <header>
               <h3>Owed to you</h3>
-              <span className="mono small muted">{owed === null ? "sealed" : money(owed)}</span>
             </header>
-            {recv.length ? recv.map((i) => <InvoiceStrip key={i.id} inv={i} side="recv" />) : <div className="empty">No firm owes you yet. Bill one.</div>}
+            {recv.length ? recv.map((i) => <InvoiceStrip key={i.id} inv={i} side="recv" />) : <div className="empty">No firm owes you yet. Bill a firm to add an invoice.</div>}
           </section>
-          <div className="janus-spine" aria-hidden="true">
-            <span className="tiny muted">owed</span>
-            <div className="beam">
-              <span className="weight" style={{ top: `calc(${tilt}% - 11px)` }} />
-            </div>
-            <span className="tiny muted">owing</span>
-            <div className="net">
-              {net === null ? (
-                <>
-                  net
-                  <br />
-                  sealed
-                </>
-              ) : (
-                <>
-                  net
-                  <br />
-                  <b className="mono" style={{ color: net >= 0n ? "var(--moss)" : "var(--madder-hi)" }}>
-                    {net >= 0n ? "+" : "−"}
-                    {money(net >= 0n ? net : -net, true)}
-                  </b>
-                </>
-              )}
-            </div>
-          </div>
           <section className="janus-face pay" aria-label="You owe">
             <header>
               <h3>You owe</h3>
-              <span className="mono small muted">{owing === null ? "sealed" : money(owing)}</span>
             </header>
-            {pay.length ? pay.map((i) => <InvoiceStrip key={i.id} inv={i} side="pay" />) : <div className="empty">You owe nobody on Netting.</div>}
+            {pay.length ? pay.map((i) => <InvoiceStrip key={i.id} inv={i} side="pay" />) : <div className="empty">You do not owe any firm.</div>}
           </section>
         </div>
       </NeedMe>

@@ -3,17 +3,15 @@
 import type { ReactNode } from "react";
 import { useNet } from "@/lib/net";
 import { useWallet } from "@/lib/wallet";
-import KnotMark from "./KnotMark";
 
-export function PageHead({ kicker, title, lede, right }: { kicker: string; title: ReactNode; lede?: ReactNode; right?: ReactNode }) {
+export function PageHead({ title, lede, right }: { title: ReactNode; lede?: ReactNode; right?: ReactNode }) {
   return (
     <header className="page-head">
-      <span className="kicker rise">{kicker}</span>
       <div className="page-head-row">
-        <h1 className="rise d1">{title}</h1>
-        {right && <div className="row rise d2">{right}</div>}
+        <h1>{title}</h1>
+        {right && <div className="row">{right}</div>}
       </div>
-      {lede && <p className="lede rise d2">{lede}</p>}
+      {lede && <p className="lede">{lede}</p>}
     </header>
   );
 }
@@ -32,8 +30,7 @@ export function NeedMe({ children, why }: { children: ReactNode; why: string }) 
   }
   if (live && !me) {
     return (
-      <div className="panel hem" style={{ display: "grid", justifyItems: "center", gap: 14, textAlign: "center", padding: 40 }}>
-        <KnotMark size={64} />
+      <div className="panel" style={{ display: "grid", justifyItems: "center", gap: 14, textAlign: "center", padding: 40 }}>
         <h2>Sign in to {why}</h2>
         <p className="muted" style={{ maxWidth: "44ch", margin: 0 }}>
           Privy signs you in with email or a wallet. Your amounts are decrypted in this browser only, with a key that belongs to your wallet.
@@ -45,6 +42,6 @@ export function NeedMe({ children, why }: { children: ReactNode; why: string }) 
       </div>
     );
   }
-  if (loading) return <div className="empty">Reading the loom…</div>;
+  if (loading) return <div className="empty">Loading…</div>;
   return <>{children}</>;
 }

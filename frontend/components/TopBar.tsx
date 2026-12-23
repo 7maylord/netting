@@ -1,12 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { toggleCurrency } from "@/lib/fx";
 import { useNet } from "@/lib/net";
 import Identity from "./Identity";
 import KnotMark from "./KnotMark";
 
+const PAGES = [
+  { href: "/ledger", label: "Ledger", match: ["/ledger", "/invoice"] },
+  { href: "/market", label: "Market", match: ["/market"] },
+  { href: "/concord", label: "Clearing", match: ["/concord"] },
+  { href: "/settle", label: "Pay", match: ["/settle"] },
+  { href: "/onboard", label: "Your firm", match: ["/onboard"] },
+  { href: "/privacy", label: "Privacy", match: ["/privacy"] },
+];
+
 export default function TopBar() {
+  const path = usePathname() || "/";
   const { live, fx } = useNet();
   const rate = fx.ngnPerUsd;
   return (
@@ -15,6 +26,13 @@ export default function TopBar() {
         <KnotMark />
         <b>Netting</b>
       </Link>
+      <nav className="nav" aria-label="Main">
+        {PAGES.map((p) => (
+          <Link key={p.href} href={p.href} aria-current={p.match.some((m) => path === m || path.startsWith(m + "/")) ? "page" : undefined}>
+            {p.label}
+          </Link>
+        ))}
+      </nav>
       <div className="topbar-right">
         <span className={`mode ${live ? "live" : ""}`} title={live ? "Live on BSC testnet" : "Demo: the contract rules run in your browser"}>
           <i aria-hidden="true" />

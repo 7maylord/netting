@@ -22,7 +22,7 @@ export default function InvoicePage() {
   if (!inv) {
     return (
       <>
-        <PageHead kicker="Ledger · invoice" title={<>Invoice #{Number.isFinite(id) ? id : "?"}</>} />
+        <PageHead title={`Invoice #${Number.isFinite(id) ? id : "?"}`} />
         <NeedMe why="see invoices">
           <div className="empty">
             There is no invoice #{params.id}. <Link href="/ledger">Back to your ledger</Link>
@@ -48,7 +48,7 @@ export default function InvoicePage() {
   const unseal = () =>
     me &&
     engine &&
-    run(`Unsealing invoice #${id}`, async (step) => {
+    run(`Decrypting invoice #${id}`, async (step) => {
       const out = await engine.revealInvoices(me, [id], step);
       remember({ amounts: out });
     });
@@ -58,18 +58,13 @@ export default function InvoicePage() {
   return (
     <>
       <PageHead
-        kicker={`Ledger · invoice #${id}`}
-        title={
-          <>
-            {nameOf(inv.debtor)} owes <em>{nameOf(inv.creditor)}</em>
-          </>
-        }
+        title={`${nameOf(inv.debtor)} owes ${nameOf(inv.creditor)}`}
       />
       <NeedMe why="see this invoice">
         <div className="grid-2" style={{ alignItems: "start" }}>
-          <article className="tag-card rise">
+          <article className="tag-card">
             <span className="kicker">
-              Invoice #{id} · <span className={`pill ${st.toLowerCase()}`}>{st}</span>
+              Invoice #{id} <span className={`pill ${st.toLowerCase()}`}>{st}</span>
             </span>
             <div className="parties">
               <Who address={inv.debtor} sub="owes" />
@@ -117,7 +112,7 @@ export default function InvoicePage() {
             <div className="row">
               {!a && (
                 <button className="btn red" onClick={unseal}>
-                  {party || isViewer ? "Unseal the amounts" : "Try to unseal"}
+                  {party || isViewer ? "Show amounts" : "Try to show amounts"}
                 </button>
               )}
               {isDebtor && inv.status === InvoiceStatus.Proposed && (
@@ -144,7 +139,7 @@ export default function InvoicePage() {
           </article>
 
           <div style={{ display: "grid", gap: 18 }}>
-            <div className="panel hem">
+            <div className="panel">
               <h3>What you can do here</h3>
               {party ? (
                 <p className="muted small">
@@ -156,7 +151,7 @@ export default function InvoicePage() {
               ) : (
                 <p className="muted small">
                   You are not on this invoice. You see that {nameOf(inv.debtor)} owes {nameOf(inv.creditor)}, because the list of who owes whom is public.
-                  The amounts stay sealed for you: the contract never allowed your key.
+                  You cannot read the amounts.
                 </p>
               )}
               {inv.status === InvoiceStatus.Active && (

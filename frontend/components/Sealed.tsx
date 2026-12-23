@@ -11,7 +11,7 @@ import { curSign, toggleCurrency, useFx } from "@/lib/fx";
 export default function Sealed({
   value,
   size,
-  label = "sealed",
+  label = "encrypted",
   format,
 }: {
   value?: bigint | null;

@@ -3,7 +3,7 @@
 import { useNet } from "@/lib/net";
 import { useWallet } from "@/lib/wallet";
 
-/** The shuttle carries each long action across the loom: encrypt, sign, wait, decrypt. */
+/** Shows each step of a long action (encrypt, sign, wait, decrypt), and why it failed if it did. */
 export default function Shuttle() {
   const { activity: action } = useNet();
   const { error } = useWallet(); // a failed sign-in must be seen on every page

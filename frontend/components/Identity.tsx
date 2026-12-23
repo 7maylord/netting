@@ -32,7 +32,6 @@ export default function Identity() {
     return (
       <button className="btn red small" onClick={() => void wallet.connect()} disabled={wallet.connecting || !wallet.ready}>
         {wallet.connecting ? "Signing in…" : "Sign in"}
-        <span className="stitch" />
       </button>
     );
   }

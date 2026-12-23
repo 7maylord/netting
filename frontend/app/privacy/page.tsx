@@ -21,10 +21,7 @@ export default function Privacy() {
   return (
     <>
       <header className="page-head">
-        <span className="kicker">Privacy · Tacita, goddess of silence</span>
-        <h1>
-          What stays secret, <em>and from whom.</em>
-        </h1>
+        <h1>Who can read what</h1>
         <p className="lede">
           Netting uses fully homomorphic encryption (FHE) from Zama. The contract adds, subtracts, takes the minimum and compares encrypted numbers
           without ever decrypting them. Each encrypted value has an access list on chain. Your browser decrypts only values whose list includes your
@@ -33,7 +30,7 @@ export default function Privacy() {
       </header>
 
       <div className="grid-2" style={{ alignItems: "start" }}>
-        <div className="panel hem">
+        <div className="panel">
           <Veil />
         </div>
         <div className="panel">
@@ -52,9 +49,7 @@ export default function Privacy() {
         </div>
       </div>
 
-      <hr className="seam" />
-
-      <div className="grid-3">
+      <div className="grid-3" style={{ marginTop: 18 }}>
         <div className="panel">
           <h3>Why who-owes-whom is public</h3>
           <p className="muted small">

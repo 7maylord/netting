@@ -5,7 +5,6 @@ import { useState } from "react";
 import type { Address } from "viem";
 import FirmPicker from "@/components/FirmPicker";
 import { NeedMe, PageHead } from "@/components/Page";
-import PressSeal from "@/components/PressSeal";
 import Sealed from "@/components/Sealed";
 import { money, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
@@ -47,17 +46,12 @@ export default function NewInvoice() {
   return (
     <>
       <PageHead
-        kicker="Ledger · new invoice"
-        title={
-          <>
-            Bill a firm. <em>Only the two of you</em> will read it.
-          </>
-        }
-        lede="The amount is encrypted in your browser before it leaves. The other firm accepts or rejects it. Once accepted, it can be paid or cleared in a loop."
+        title="Bill a firm"
+        lede="The amount is encrypted in your browser before it is sent. The other firm then accepts or rejects the invoice."
       />
       <NeedMe why="bill a firm">
         <div className="grid-2" style={{ alignItems: "start" }}>
-          <div className="panel hem" style={{ display: "grid", gap: 20 }}>
+          <div className="panel" style={{ display: "grid", gap: 20 }}>
             <FirmPicker label="Who owes you?" value={debtor} onChange={setDebtor} />
             <label className="field">
               <span>Amount in {sym}</span>
@@ -69,9 +63,9 @@ export default function NewInvoice() {
               <input className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
             </label>
             <div className="row">
-              <PressSeal onSeal={send} disabled={!ok || sealing}>
-                {sealing ? "Sealing…" : "Hold to seal and send"}
-              </PressSeal>
+              <button className="btn red" onClick={send} disabled={!ok || sealing}>
+                {sealing ? "Sending…" : "Send invoice"}
+              </button>
             </div>
           </div>
           <div className="tag-card" aria-live="polite">

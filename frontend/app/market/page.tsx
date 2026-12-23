@@ -30,17 +30,11 @@ export default function Market() {
   return (
     <>
       <PageHead
-        kicker="Market · Mercury, god of trade"
-        title={
-          <>
-            Buy together. <em>Nobody sees your volume.</em>
-          </>
-        }
-        lede="A supplier opens a pool with public price tiers. Each shop joins with a sealed order size. When the pool closes, only the tier reached becomes public, never the total. Each order then becomes an encrypted invoice to the supplier."
+        title="Market"
+        lede="Suppliers sell at public price tiers. Shops join with a private order size. Only the tier reached becomes public, never the total, and each order becomes an encrypted invoice."
         right={
           <Link className="btn red" href="/market/new">
             Open a pool
-            <span className="stitch" />
           </Link>
         }
       />
@@ -65,7 +59,7 @@ export default function Market() {
                 <Link key={p.id} href={`/market/${p.id}`} className="panel bale">
                   <div className="top">
                     <div style={{ display: "grid", gap: 4 }}>
-                      <span className="mono tiny muted">POOL #{p.id}</span>
+                      <span className="tiny muted">Pool #{p.id}</span>
                       <h3>{meta?.product ?? `Pool #${p.id}`}</h3>
                       {meta?.unit && <span className="small muted">priced per {meta.unit}</span>}
                     </div>
@@ -76,10 +70,10 @@ export default function Market() {
                   <Who address={p.supplier} sub="supplier" size="s" />
                   <Ladder pool={p} unit={meta?.unit ?? "unit"} />
                   <div className="row" style={{ justifyContent: "space-between" }}>
-                    <span className="fog">total sealed</span>
+                    <span className="fog">Total is private</span>
                     <span className="small muted">
                       {p.activeMembers} {p.activeMembers === 1 ? "member" : "members"}
-                      {mine ? " · you're in" : ""} ·{" "}
+                      {mine ? ", including you" : ""},{" "}
                       <span className="clock">{p.state === PoolState.Open ? (left ? `closes in ${left}` : "deadline passed") : st.toLowerCase()}</span>
                     </span>
                   </div>
