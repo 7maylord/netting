@@ -6,6 +6,8 @@ import { InvoiceStatus } from "./types";
  * Node = firm, edge debtor -> creditor = one Active invoice. With `trust`, an edge needs its two
  * firms to accept each other, and a loop needs every firm in it to accept every other (CLR-3).
  * Without `trust`, every loop is returned.
+ * A loop in `cleared` is never returned: clearing took its smallest balance to 0, and balances only
+ * go down, so clearing the same invoices again always moves nothing.
  * Finds simple cycles up to `maxLen` (the contract allows 2..16), then picks them greedily:
  * shortest first, each invoice at most once. Amounts are unknown, so short loops are the best guess.
  */
@@ -58,12 +60,13 @@ export function trustFrom(pairs: (readonly [string, string])[], flags: readonly 
   return t;
 }
 
-export function findLoops(invoices: Invoice[], t?: Trust, maxLen = 16, cap = 200): Loop[] {
+export function findLoops(invoices: Invoice[], cleared: { ids: number[] }[], t?: Trust, maxLen = 16, cap = 200): Loop[] {
   const edges = eligibleEdges(invoices, t);
   const nodes = [...new Set(edges.flatMap((e) => [e.debtor.toLowerCase(), e.creditor.toLowerCase()]))].sort();
   const rank = new Map(nodes.map((n, i) => [n, i]));
   const found: Loop[] = [];
-  const seen = new Set<string>();
+  const keyOf = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
+  const seen = new Set(cleared.map((c) => keyOf(c.ids)));
 
   // Bounded DFS from each start node; only visit nodes ranked >= start, so each cycle is found from its smallest node.
   for (const start of nodes) {
@@ -77,7 +80,7 @@ export function findLoops(invoices: Invoice[], t?: Trust, maxLen = 16, cap = 200
         if (cur.ids.includes(e.id)) continue;
         if (next === start) {
           const ids = [...cur.ids, e.id];
-          const key = [...ids].sort((a, b) => a - b).join(",");
+          const key = keyOf(ids);
           if (ids.length >= 2 && !seen.has(key)) {
             seen.add(key);
             found.push({ ids, firms: cur.firms });

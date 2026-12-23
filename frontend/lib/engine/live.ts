@@ -8,10 +8,10 @@
 import { maxUint256, parseEventLogs, type Address, type Hex } from "viem";
 import { groupBuyAbi, mintableErc20Abi, nettingAbi, tokenAbi, wrapperAbi } from "../abi";
 import { decryptMany, encrypt64, publicClient, publicDecrypt, read, write } from "../chain";
-import { ADDR, DEPLOY_BLOCK } from "../env";
+import { ADDR } from "../env";
 import { trustFrom } from "../graph";
-import { PEER_SET_EVENT, peerIndex } from "../peers";
-import type { Cycle, Invoice, InvoiceStatus, MemberState, Pool, PoolState, Snapshot, Tier } from "../types";
+import { INDEX_EVENTS, peerIndex } from "../peers";
+import type { Invoice, InvoiceStatus, MemberState, Pool, PoolState, Snapshot, Tier } from "../types";
 import type { ClearResult, Engine, Step } from "./types";
 
 const lc = (a: string) => a.toLowerCase();
@@ -23,9 +23,9 @@ function need() {
 }
 
 export class LiveEngine implements Engine {
-  // Clearing peers from PeerSet events; after the first snapshot, only new blocks are read.
+  // Clearing peers and cleared loops from events; after the first snapshot, only new blocks are read.
   private peers = peerIndex((fromBlock, toBlock) =>
-    publicClient.getLogs({ address: need().netting, event: PEER_SET_EVENT as never, fromBlock, toBlock }),
+    publicClient.getLogs({ address: need().netting, events: INDEX_EVENTS, fromBlock, toBlock }),
   );
 
   kind = "live" as const;
@@ -109,7 +109,7 @@ export class LiveEngine implements Engine {
       });
     }
 
-    const { trust, complete } = await this.peers(block.number);
+    const { trust, cycles, complete } = await this.peers(block.number);
     // The caller's own row, read directly: exact even if the event index is short of history, so
     // turning clearing off revokes all of it. Every firm on any invoice or pool is checked; a peer
     // on no invoice cannot be in a loop, so it does not matter.
@@ -123,32 +123,7 @@ export class LiveEngine implements Engine {
       trust[lc(me)] = trustFrom(mine, flags)[lc(me)] ?? [];
     }
 
-    return { invoices, pools, trust, peersStale: !complete, cycles: await this.cycles(block.number), now: Number(block.timestamp) };
-  }
-
-  /** CycleCleared events, read in chunks (public RPCs limit log ranges). Fails soft to []. */
-  private async cycles(latest: bigint): Promise<Cycle[]> {
-    const { netting } = need();
-    const STEP = 4_999n;
-    const from = DEPLOY_BLOCK > 0n ? DEPLOY_BLOCK : latest > 40_000n ? latest - 40_000n : 0n;
-    const out: Cycle[] = [];
-    try {
-      for (let a = from; a <= latest && out.length < 500; a += STEP + 1n) {
-        const b = a + STEP > latest ? latest : a + STEP;
-        const logs = await publicClient.getLogs({
-          address: netting,
-          event: nettingAbi.find((x) => x.type === "event" && x.name === "CycleCleared") as never,
-          fromBlock: a,
-          toBlock: b,
-        });
-        for (const l of parseEventLogs({ abi: nettingAbi, logs, eventName: "CycleCleared" })) {
-          out.push({ id: Number(l.args.cycleId), ids: l.args.ids.map(Number), txHash: l.transactionHash });
-        }
-      }
-    } catch {
-      /* history is optional */
-    }
-    return out;
+    return { invoices, pools, trust, peersStale: !complete, cycles, now: Number(block.timestamp) };
   }
 
   // ---------------------------------------------------------------- decryption

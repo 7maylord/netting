@@ -14,12 +14,12 @@ export default function Concord() {
   const [sel, setSel] = useState<number>(0);
   const [zapped, setZapped] = useState<number[]>([]);
 
-  const loops = useMemo(() => findLoops(snap.invoices, snap.trust), [snap.invoices, snap.trust]);
+  const loops = useMemo(() => findLoops(snap.invoices, snap.cycles, snap.trust), [snap.invoices, snap.cycles, snap.trust]);
   const blocked = useMemo(() => {
-    const all = findLoops(snap.invoices);
+    const all = findLoops(snap.invoices, snap.cycles);
     const ok = new Set(loops.map((l) => [...l.ids].sort().join(",")));
     return all.filter((l) => !ok.has([...l.ids].sort().join(",")));
-  }, [snap.invoices, loops]);
+  }, [snap.invoices, snap.cycles, loops]);
   const current: Loop | undefined = loops[sel] ?? loops[0];
   const myPeers = me ? (snap.trust[me.toLowerCase()] ?? []) : [];
   const myOn = myPeers.length > 0;
@@ -121,6 +121,7 @@ export default function Concord() {
               {loops.length === 0 ? (
                 <p className="muted small" style={{ margin: 0 }}>
                   No loop can be cleared now. A loop needs active invoices that go round, and every firm in it must have clearing on.
+                  The same loop clears only once.
                 </p>
               ) : (
                 <div className="loops">
@@ -152,8 +153,8 @@ export default function Concord() {
 
             {snap.peersStale && (
               <p className="small muted" role="status" style={{ margin: 0 }}>
-                Clearing peers could not be fully read from the chain, so some loops may be missing or may fail. The contract still checks
-                every loop. Refresh to retry.
+                Clearing peers and past clearings could not be fully read from the chain, so some loops may be missing,
+                already cleared, or may fail. The contract still checks every loop. Refresh to retry.
               </p>
             )}
 
