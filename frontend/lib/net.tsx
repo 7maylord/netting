@@ -167,6 +167,9 @@ export function NetProvider({ children }: { children: ReactNode }) {
     async (url: string, body: unknown) => {
       if (!LIVE || !me) return false;
       const send = () => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      // The server writes for the session's wallet, so a session left by another wallet must be replaced first.
+      const s = (await fetch("/api/auth/session").then((x) => x.json()).catch(() => null)) as { address?: string | null } | null;
+      if (s?.address && s.address.toLowerCase() !== me.toLowerCase() && !(await signIn(me))) return false;
       let r = await send();
       if (r.status === 503) return false;
       if (r.status === 401) {
