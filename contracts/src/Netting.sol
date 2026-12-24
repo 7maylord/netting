@@ -13,7 +13,7 @@ import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984
 /// `clear` subtracts the smallest outstanding amount in the loop from every invoice in it.
 /// The amounts stay encrypted the whole time. No money moves, and no firm's net position changes.
 ///
-/// Guarantees (see docs/PRD.md):
+/// Guarantees:
 ///  - INV-1 A creditor issues an invoice with an encrypted amount and a public due date.
 ///  - INV-2 Only accepted (Active) invoices can be paid or cleared.
 ///  - INV-3 Only the creditor, the debtor and viewers that one of them names can decrypt

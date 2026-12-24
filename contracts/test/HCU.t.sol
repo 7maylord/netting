@@ -8,7 +8,7 @@ import {FhevmHCUMeter} from "@fhevm/forge/IFhevm.sol";
 import {console} from "forge-std/console.sol";
 
 /// @dev FHE cost (HCU) of each call, measured alone, against the testnet defaults:
-///      20,000,000 HCU per transaction and 5,000,000 HCU sequential depth (TRD section 4).
+///      20,000,000 HCU per transaction and 5,000,000 HCU sequential depth.
 abstract contract HCUBase is NettingBase {
     uint256 internal constant TX_CAP = 20_000_000;
     uint256 internal constant DEPTH_CAP = 5_000_000;

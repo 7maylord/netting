@@ -34,7 +34,7 @@ Three firms bill each other in a loop, clear it, decrypt what is left, and one o
 
 ## Modes
 
-- **Demo** (no contract addresses set): the rules of `Netting.sol` and `GroupBuy.sol` run in the browser, with five firms from the PRD story. Switch firm at the top right. Amounts are kept apart and come out only for a firm the contract would allow. Data stays in `localStorage`; "Put the demo back to the start" resets it.
+- **Demo** (no contract addresses set): the rules of `Netting.sol` and `GroupBuy.sol` run in the browser, with five example firms. Switch firm at the top right. Amounts are kept apart and come out only for a firm the contract would allow. Data stays in `localStorage`; "Put the demo back to the start" resets it.
 - **Live** (all three addresses set): BSC testnet. Amounts are encrypted and decrypted in the browser with `@zama-fhe/sdk`. Sign in with Privy.
 
 ## Environment

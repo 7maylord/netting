@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import type { Firm, PoolMeta } from "../types";
 
-/** The five demo firms from the PRD story. Test addresses: they exist only in Demo mode. */
+/** The five demo firms. Test addresses: they exist only in Demo mode. */
 export const DEMO_FIRMS: (Firm & { tone: string; initials: string; blurb: string })[] = [
   { address: "0xada0000000000000000000000000000000000001", name: "Ada Rice Imports", trade: "Rice importer", tone: "#E0A33B", initials: "AD", blurb: "Imports rice and sells by the bag. Opens group buys." },
   { address: "0xc41d000000000000000000000000000000000002", name: "Chidi Provisions", trade: "Shop, Balogun market", tone: "#D2452E", initials: "CH", blurb: "Runs a provisions shop. Buys from Ada, sells food to Musa's drivers." },

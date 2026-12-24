@@ -8,7 +8,7 @@ import {Netting} from "./Netting.sol";
 /// @title GroupBuy
 /// @notice Firms pool encrypted orders to reach a supplier's wholesale price tier.
 ///
-/// Guarantees (see docs/PRD.md):
+/// Guarantees:
 ///  - GB-1 A supplier opens a pool with 1 to 3 public price tiers, a deadline and credit days.
 ///  - GB-2 A member enters, changes or cancels an encrypted order before the deadline.
 ///  - GB-3 At close, only the tier reached becomes public. The pool total stays encrypted,
