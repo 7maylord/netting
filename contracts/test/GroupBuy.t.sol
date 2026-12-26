@@ -2,7 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {NettingBase} from "./Base.t.sol";
-import {Netting} from "../src/Netting.sol";
+import {Netting, SideInput} from "../src/Netting.sol";
 import {GroupBuy} from "../src/GroupBuy.sol";
 import {euint8, euint64, externalEuint64} from "encrypted-types/EncryptedTypes.sol";
 
@@ -26,20 +26,47 @@ contract GroupBuyTest is NettingBase {
         t[2] = GroupBuy.Tier({minQty: 1_000, unitPrice: 8e6});
     }
 
+    /// The supplier's offer is public: it sells from the app wallet of its account.
     function _open3() internal returns (uint256 id) {
-        vm.prank(supplier);
-        id = groupBuy.openPool(_tiers3(), deadline, 30);
+        id = _open(_tiers3(), deadline, 30);
+    }
+
+    function _open(GroupBuy.Tier[] memory t, uint64 until, uint64 credit) internal returns (uint256) {
+        (SideInput memory s, bytes memory p) = encSide(supplier, app(supplier), address(groupBuy));
+        vm.prank(app(supplier));
+        return groupBuy.openPool(t, until, credit, s, p);
+    }
+
+    function _openReverts(GroupBuy.Tier[] memory t, uint64 until, uint64 credit, bytes4 err) internal {
+        (SideInput memory s, bytes memory p) = encSide(supplier, app(supplier), address(groupBuy));
+        vm.prank(app(supplier));
+        vm.expectRevert(err);
+        groupBuy.openPool(t, until, credit, s, p);
+    }
+
+    /// The wallet a member uses with the supplier. Only the two of them know whose it is.
+    function _mem(address member) internal returns (address) {
+        return wal(member, supplier);
     }
 
     function _join(address member, uint64 qty) internal {
-        (externalEuint64 h, bytes memory p) = encryptUint64(qty, address(groupBuy), member);
-        vm.prank(member);
-        groupBuy.join(poolId, h, p);
+        (externalEuint64 h, SideInput memory s, bytes memory p) =
+            encAmountSide(qty, member, _mem(member), address(groupBuy));
+        vm.prank(_mem(member));
+        groupBuy.join(poolId, h, s, p);
+    }
+
+    /// `from` tries to join `id` and is refused with `err`.
+    function _joinReverts(uint256 id, address from, bytes memory err) internal {
+        (externalEuint64 h, SideInput memory s, bytes memory p) = encAmountSide(1, ada, from, address(groupBuy));
+        vm.prank(from);
+        vm.expectRevert(err);
+        groupBuy.join(id, h, s, p);
     }
 
     function _change(address member, uint64 qty) internal {
-        (externalEuint64 h, bytes memory p) = encryptUint64(qty, address(groupBuy), member);
-        vm.prank(member);
+        (externalEuint64 h, bytes memory p) = encryptUint64(qty, address(groupBuy), _mem(member));
+        vm.prank(_mem(member));
         groupBuy.changeOrder(poolId, h, p);
     }
 
@@ -62,7 +89,7 @@ contract GroupBuyTest is NettingBase {
 
     // ---------------------------------------------------------------- GB-1 open
 
-    function test_Open_StoresTerms() public view {
+    function test_Open_StoresTerms() public {
         (
             address s,
             uint64 d,
@@ -73,7 +100,7 @@ contract GroupBuyTest is NettingBase {
             uint32 members,
             uint256 next
         ) = groupBuy.poolOf(poolId);
-        assertEq(s, supplier);
+        assertEq(s, app(supplier));
         assertEq(d, deadline);
         assertEq(credit, 30);
         assertEq(count, 3);
@@ -89,14 +116,11 @@ contract GroupBuyTest is NettingBase {
     function test_Open_OneTier() public {
         GroupBuy.Tier[] memory t = new GroupBuy.Tier[](1);
         t[0] = GroupBuy.Tier({minQty: 1, unitPrice: 1});
-        vm.prank(supplier);
-        assertEq(groupBuy.openPool(t, deadline, 0), 2);
+        assertEq(_open(t, deadline, 0), 2);
     }
 
     function test_Open_RevertsOnNoTiers() public {
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadTiers.selector);
-        groupBuy.openPool(new GroupBuy.Tier[](0), deadline, 30);
+        _openReverts(new GroupBuy.Tier[](0), deadline, 30, GroupBuy.BadTiers.selector);
     }
 
     function test_Open_RevertsOnFourTiers() public {
@@ -104,17 +128,13 @@ contract GroupBuyTest is NettingBase {
         for (uint256 i; i < 4; ++i) {
             t[i] = GroupBuy.Tier({minQty: uint64(100 * (i + 1)), unitPrice: 1});
         }
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadTiers.selector);
-        groupBuy.openPool(t, deadline, 30);
+        _openReverts(t, deadline, 30, GroupBuy.BadTiers.selector);
     }
 
     function test_Open_RevertsOnTiersNotRising() public {
         GroupBuy.Tier[] memory t = _tiers3();
         t[2].minQty = 500; // equal to tier 2
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadTiers.selector);
-        groupBuy.openPool(t, deadline, 30);
+        _openReverts(t, deadline, 30, GroupBuy.BadTiers.selector);
     }
 
     /// L-1 regression. If a higher tier could cost more per unit, the supplier could join from a
@@ -122,47 +142,33 @@ contract GroupBuyTest is NettingBase {
     function test_Open_RevertsOnPriceNotFalling() public {
         GroupBuy.Tier[] memory t = _tiers3();
         t[1].unitPrice = t[0].unitPrice; // equal
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadTiers.selector);
-        groupBuy.openPool(t, deadline, 30);
+        _openReverts(t, deadline, 30, GroupBuy.BadTiers.selector);
         t = _tiers3();
         t[2].unitPrice = 1e12; // dearer than tier 2
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadTiers.selector);
-        groupBuy.openPool(t, deadline, 30);
+        _openReverts(t, deadline, 30, GroupBuy.BadTiers.selector);
     }
 
     function test_Open_RevertsOnZeroQtyOrPrice() public {
         GroupBuy.Tier[] memory t = _tiers3();
         t[0].minQty = 0;
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadTiers.selector);
-        groupBuy.openPool(t, deadline, 30);
+        _openReverts(t, deadline, 30, GroupBuy.BadTiers.selector);
         t = _tiers3();
         t[1].unitPrice = 0;
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadTiers.selector);
-        groupBuy.openPool(t, deadline, 30);
+        _openReverts(t, deadline, 30, GroupBuy.BadTiers.selector);
     }
 
     function test_Open_RevertsOnPriceAboveCap() public {
         GroupBuy.Tier[] memory t = _tiers3();
         t[0].unitPrice = groupBuy.MAX_UNIT_PRICE() + 1;
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadTiers.selector);
-        groupBuy.openPool(t, deadline, 30);
+        _openReverts(t, deadline, 30, GroupBuy.BadTiers.selector);
     }
 
     function test_Open_RevertsOnPastDeadline() public {
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadDeadline.selector);
-        groupBuy.openPool(_tiers3(), uint64(block.timestamp), 30);
+        _openReverts(_tiers3(), uint64(block.timestamp), 30, GroupBuy.BadDeadline.selector);
     }
 
     function test_Open_RevertsOnLongCredit() public {
-        vm.prank(supplier);
-        vm.expectRevert(GroupBuy.BadCreditDays.selector);
-        groupBuy.openPool(_tiers3(), deadline, 366);
+        _openReverts(_tiers3(), deadline, 366, GroupBuy.BadCreditDays.selector);
     }
 
     function test_Constructor_RevertsOnZeroNetting() public {
@@ -175,35 +181,26 @@ contract GroupBuyTest is NettingBase {
     function test_Join_StoresOrderAndTotal() public {
         _join(ada, 300);
         _join(musa, 250);
-        assertEq(plaintextOf(groupBuy.orderOf(poolId, ada)), 300);
+        assertEq(plaintextOf(groupBuy.orderOf(poolId, _mem(ada))), 300);
         assertEq(plaintextOf(groupBuy.totalOf(poolId)), 550);
         assertEq(groupBuy.membersOf(poolId).length, 2);
-        assertEq(uint8(groupBuy.memberState(poolId, ada)), uint8(GroupBuy.MemberState.Active));
+        assertEq(uint8(groupBuy.memberState(poolId, _mem(ada))), uint8(GroupBuy.MemberState.Active));
         (,,,,,, uint32 members,) = groupBuy.poolOf(poolId);
         assertEq(members, 2);
     }
 
     function test_Join_RevertsTwice() public {
         _join(ada, 300);
-        (externalEuint64 h, bytes memory p) = encryptUint64(1, address(groupBuy), ada);
-        vm.prank(ada);
-        vm.expectRevert(abi.encodeWithSelector(GroupBuy.AlreadyMember.selector, poolId, ada));
-        groupBuy.join(poolId, h, p);
+        _joinReverts(poolId, _mem(ada), abi.encodeWithSelector(GroupBuy.AlreadyMember.selector, poolId, _mem(ada)));
     }
 
     function test_Join_SupplierCannotJoin() public {
-        (externalEuint64 h, bytes memory p) = encryptUint64(1, address(groupBuy), supplier);
-        vm.prank(supplier);
-        vm.expectRevert(abi.encodeWithSelector(GroupBuy.SupplierCannotJoin.selector, poolId));
-        groupBuy.join(poolId, h, p);
+        _joinReverts(poolId, app(supplier), abi.encodeWithSelector(GroupBuy.SupplierCannotJoin.selector, poolId));
     }
 
     function test_Join_RevertsAfterDeadline() public {
         vm.warp(deadline + 1);
-        (externalEuint64 h, bytes memory p) = encryptUint64(1, address(groupBuy), ada);
-        vm.prank(ada);
-        vm.expectRevert(abi.encodeWithSelector(GroupBuy.DeadlinePassed.selector, poolId));
-        groupBuy.join(poolId, h, p);
+        _joinReverts(poolId, _mem(ada), abi.encodeWithSelector(GroupBuy.DeadlinePassed.selector, poolId));
     }
 
     function test_Join_AtDeadlineStillOpen() public {
@@ -213,15 +210,12 @@ contract GroupBuyTest is NettingBase {
     }
 
     function test_Join_UnknownPool() public {
-        (externalEuint64 h, bytes memory p) = encryptUint64(1, address(groupBuy), ada);
-        vm.prank(ada);
-        vm.expectRevert(abi.encodeWithSelector(GroupBuy.UnknownPool.selector, 9));
-        groupBuy.join(9, h, p);
+        _joinReverts(9, _mem(ada), abi.encodeWithSelector(GroupBuy.UnknownPool.selector, 9));
     }
 
     function test_Join_OrderCappedAtMax() public {
         _join(ada, type(uint64).max);
-        assertEq(plaintextOf(groupBuy.orderOf(poolId, ada)), groupBuy.MAX_ORDER());
+        assertEq(plaintextOf(groupBuy.orderOf(poolId, _mem(ada))), groupBuy.MAX_ORDER());
         assertEq(plaintextOf(groupBuy.totalOf(poolId)), groupBuy.MAX_ORDER());
     }
 
@@ -229,24 +223,24 @@ contract GroupBuyTest is NettingBase {
         _join(ada, 300);
         _join(musa, 250);
         _change(ada, 100);
-        assertEq(plaintextOf(groupBuy.orderOf(poolId, ada)), 100);
+        assertEq(plaintextOf(groupBuy.orderOf(poolId, _mem(ada))), 100);
         assertEq(plaintextOf(groupBuy.totalOf(poolId)), 350);
         _change(ada, 900);
         assertEq(plaintextOf(groupBuy.totalOf(poolId)), 1_150);
     }
 
     function test_Change_OnlyMember() public {
-        (externalEuint64 h, bytes memory p) = encryptUint64(1, address(groupBuy), ada);
-        vm.prank(ada);
-        vm.expectRevert(abi.encodeWithSelector(GroupBuy.NotMember.selector, poolId, ada));
+        (externalEuint64 h, bytes memory p) = encryptUint64(1, address(groupBuy), _mem(ada));
+        vm.prank(_mem(ada));
+        vm.expectRevert(abi.encodeWithSelector(GroupBuy.NotMember.selector, poolId, _mem(ada)));
         groupBuy.changeOrder(poolId, h, p);
     }
 
     function test_Change_RevertsAfterDeadline() public {
         _join(ada, 300);
         vm.warp(deadline + 1);
-        (externalEuint64 h, bytes memory p) = encryptUint64(1, address(groupBuy), ada);
-        vm.prank(ada);
+        (externalEuint64 h, bytes memory p) = encryptUint64(1, address(groupBuy), _mem(ada));
+        vm.prank(_mem(ada));
         vm.expectRevert(abi.encodeWithSelector(GroupBuy.DeadlinePassed.selector, poolId));
         groupBuy.changeOrder(poolId, h, p);
     }
@@ -255,30 +249,30 @@ contract GroupBuyTest is NettingBase {
         _join(ada, 300);
         _join(musa, 250);
         vm.expectEmit(true, true, false, false);
-        emit GroupBuy.OrderCancelled(poolId, ada);
-        vm.prank(ada);
+        emit GroupBuy.OrderCancelled(poolId, _mem(ada));
+        vm.prank(_mem(ada));
         groupBuy.cancelOrder(poolId);
         assertEq(plaintextOf(groupBuy.totalOf(poolId)), 250);
-        assertEq(uint8(groupBuy.memberState(poolId, ada)), uint8(GroupBuy.MemberState.Cancelled));
+        assertEq(uint8(groupBuy.memberState(poolId, _mem(ada))), uint8(GroupBuy.MemberState.Cancelled));
         (,,,,,, uint32 members,) = groupBuy.poolOf(poolId);
         assertEq(members, 1);
     }
 
     function test_Cancel_OnlyActiveMember() public {
-        vm.prank(ada);
-        vm.expectRevert(abi.encodeWithSelector(GroupBuy.NotMember.selector, poolId, ada));
+        vm.prank(_mem(ada));
+        vm.expectRevert(abi.encodeWithSelector(GroupBuy.NotMember.selector, poolId, _mem(ada)));
         groupBuy.cancelOrder(poolId);
         _join(ada, 1);
-        vm.prank(ada);
+        vm.prank(_mem(ada));
         groupBuy.cancelOrder(poolId);
-        vm.prank(ada);
-        vm.expectRevert(abi.encodeWithSelector(GroupBuy.NotMember.selector, poolId, ada));
+        vm.prank(_mem(ada));
+        vm.expectRevert(abi.encodeWithSelector(GroupBuy.NotMember.selector, poolId, _mem(ada)));
         groupBuy.cancelOrder(poolId);
     }
 
     function test_Cancel_ThenRejoinDoesNotDuplicate() public {
         _join(ada, 300);
-        vm.prank(ada);
+        vm.prank(_mem(ada));
         groupBuy.cancelOrder(poolId);
         _join(ada, 120);
         assertEq(groupBuy.membersOf(poolId).length, 1);
@@ -338,7 +332,7 @@ contract GroupBuyTest is NettingBase {
     function test_Tier_CancelDropsBelowTier() public {
         _join(ada, 300);
         _join(musa, 250);
-        vm.prank(musa);
+        vm.prank(_mem(musa));
         groupBuy.cancelOrder(poolId);
         assertEq(_closeAndFinalize(), 1);
     }
@@ -382,8 +376,7 @@ contract GroupBuyTest is NettingBase {
 
     function test_Finalize_ProofFromOtherPoolRejected() public {
         _join(ada, 600);
-        vm.prank(supplier);
-        uint256 other = groupBuy.openPool(_tiers3(), deadline, 30);
+        uint256 other = _open3();
         vm.warp(deadline + 1);
         groupBuy.close(poolId);
         groupBuy.close(other);
@@ -401,29 +394,31 @@ contract GroupBuyTest is NettingBase {
         assertEq(_closeAndFinalize(), 3); // 1000 units -> 8e6 each
 
         // GB-5: no supplier access before invoicing.
-        assertFalse(canDecrypt(groupBuy.orderOf(poolId, ada), supplier));
+        assertFalse(canDecrypt(groupBuy.orderOf(poolId, _mem(ada)), app(supplier)));
 
         uint256 issued = groupBuy.invoiceBatch(poolId, 10);
         assertEq(issued, 3);
         address[3] memory members = [ada, musa, chidi];
         uint64[3] memory qty = [uint64(300), 250, 450];
-        uint64 due = deadline + 30 days;
         for (uint256 i; i < 3; ++i) {
-            uint256 id = groupBuy.invoiceOf(poolId, members[i]);
-            (address cr, address db, uint64 d, Netting.Status st, uint32 pid) = netting.invoiceOf(id);
-            assertEq(cr, supplier);
-            assertEq(db, members[i]);
-            assertEq(d, due);
-            assertEq(uint8(st), uint8(Netting.Status.Active));
-            assertEq(pid, poolId);
+            uint256 id = groupBuy.invoiceOf(poolId, _mem(members[i]));
+            Netting.Invoice memory inv = netting.invoiceOf(id);
+            assertEq(inv.creditor.wallet, app(supplier));
+            assertEq(inv.debtor.wallet, _mem(members[i]));
+            assertEq(inv.dueDate, deadline + 30 days);
+            assertEq(uint8(inv.status), uint8(Netting.Status.Active));
+            assertEq(inv.poolId, poolId);
+            assertTrue(inv.creditor.clears && inv.debtor.clears);
+            assertNotEq(inv.creditor.code, bytes11(0)); // the clearer needs both codes to find loops
+            assertNotEq(inv.debtor.code, bytes11(0));
             assertEq(outstanding(id), qty[i] * 8e6);
-            assertTrue(canDecrypt(netting.outstandingOf(id), supplier));
-            assertTrue(canDecrypt(netting.outstandingOf(id), members[i]));
-            assertTrue(canDecrypt(groupBuy.orderOf(poolId, members[i]), supplier));
+            assertTrue(canDecrypt(inv.outstanding, app(supplier)));
+            assertTrue(canDecrypt(inv.outstanding, _mem(members[i])));
+            assertTrue(canDecrypt(groupBuy.orderOf(poolId, _mem(members[i])), app(supplier)));
         }
         // Members cannot read each other's invoices or orders.
-        assertFalse(canDecrypt(netting.outstandingOf(groupBuy.invoiceOf(poolId, ada)), musa));
-        assertFalse(canDecrypt(groupBuy.orderOf(poolId, ada), musa));
+        assertFalse(canDecrypt(outstandingOf(groupBuy.invoiceOf(poolId, _mem(ada))), _mem(musa)));
+        assertFalse(canDecrypt(groupBuy.orderOf(poolId, _mem(ada)), _mem(musa)));
     }
 
     function test_Invoice_Batches() public {
@@ -445,13 +440,13 @@ contract GroupBuyTest is NettingBase {
         _join(ada, 600);
         _join(musa, 300);
         _join(chidi, 200);
-        vm.prank(musa);
+        vm.prank(_mem(musa));
         groupBuy.cancelOrder(poolId);
         _closeAndFinalize(); // 800 -> tier 2
         assertEq(groupBuy.invoiceBatch(poolId, 10), 2);
-        assertEq(groupBuy.invoiceOf(poolId, musa), 0);
-        assertFalse(canDecrypt(groupBuy.orderOf(poolId, musa), supplier));
-        assertEq(outstanding(groupBuy.invoiceOf(poolId, chidi)), 200 * 9e6);
+        assertEq(groupBuy.invoiceOf(poolId, _mem(musa)), 0);
+        assertFalse(canDecrypt(groupBuy.orderOf(poolId, _mem(musa)), app(supplier)));
+        assertEq(outstanding(groupBuy.invoiceOf(poolId, _mem(chidi))), 200 * 9e6);
     }
 
     function test_Invoice_RevertsOnFailedPool() public {
@@ -459,7 +454,7 @@ contract GroupBuyTest is NettingBase {
         _closeAndFinalize();
         vm.expectRevert(abi.encodeWithSelector(GroupBuy.BadState.selector, poolId, GroupBuy.PoolState.Failed));
         groupBuy.invoiceBatch(poolId, 10);
-        assertFalse(canDecrypt(groupBuy.orderOf(poolId, ada), supplier));
+        assertFalse(canDecrypt(groupBuy.orderOf(poolId, _mem(ada)), app(supplier)));
     }
 
     function test_Invoice_RevertsBeforeFinalize() public {
@@ -473,12 +468,13 @@ contract GroupBuyTest is NettingBase {
     function test_Invoice_MaxOrderTimesMaxPriceFits() public {
         GroupBuy.Tier[] memory t = new GroupBuy.Tier[](1);
         t[0] = GroupBuy.Tier({minQty: 1, unitPrice: groupBuy.MAX_UNIT_PRICE()});
-        vm.prank(supplier);
-        poolId = groupBuy.openPool(t, deadline, 0);
+        poolId = _open(t, deadline, 0);
         _join(ada, type(uint64).max); // capped at MAX_ORDER
         _closeAndFinalize();
         groupBuy.invoiceBatch(poolId, 1);
-        assertEq(outstanding(groupBuy.invoiceOf(poolId, ada)), uint64(groupBuy.MAX_ORDER()) * groupBuy.MAX_UNIT_PRICE());
+        assertEq(
+            outstanding(groupBuy.invoiceOf(poolId, _mem(ada))), uint64(groupBuy.MAX_ORDER()) * groupBuy.MAX_UNIT_PRICE()
+        );
     }
 
     // ---------------------------------------------------------------- ACL
@@ -487,43 +483,61 @@ contract GroupBuyTest is NettingBase {
         _join(ada, 300);
         _join(musa, 250);
         euint64 total = groupBuy.totalOf(poolId);
-        assertFalse(canDecrypt(total, supplier));
-        assertFalse(canDecrypt(total, ada));
-        assertFalse(canDecrypt(total, musa));
+        assertFalse(canDecrypt(total, app(supplier)));
+        assertFalse(canDecrypt(total, _mem(ada)));
+        assertFalse(canDecrypt(total, _mem(musa)));
         assertTrue(canDecrypt(total, address(groupBuy)));
         _closeAndFinalize();
         groupBuy.invoiceBatch(poolId, 10);
         total = groupBuy.totalOf(poolId);
-        assertFalse(canDecrypt(total, supplier));
+        assertFalse(canDecrypt(total, app(supplier)));
         assertFalse(acl.isAllowedForDecryption(euint64.unwrap(total)));
     }
 
     function test_ACL_OrderOnlyMemberBeforeSuccess() public {
         _join(ada, 300);
-        euint64 o = groupBuy.orderOf(poolId, ada);
-        assertTrue(canDecrypt(o, ada));
-        assertFalse(canDecrypt(o, supplier));
-        assertFalse(canDecrypt(o, musa));
+        euint64 o = groupBuy.orderOf(poolId, _mem(ada));
+        assertTrue(canDecrypt(o, _mem(ada)));
+        assertFalse(canDecrypt(o, ada)); // her own wallet on the list would say she joined
+        assertFalse(canDecrypt(o, app(supplier)));
+        assertFalse(canDecrypt(o, _mem(musa)));
         assertFalse(canDecrypt(o, address(netting)));
         _change(ada, 400);
-        o = groupBuy.orderOf(poolId, ada);
-        assertTrue(canDecrypt(o, ada));
-        assertFalse(canDecrypt(o, supplier));
+        o = groupBuy.orderOf(poolId, _mem(ada));
+        assertTrue(canDecrypt(o, _mem(ada)));
+        assertFalse(canDecrypt(o, app(supplier)));
     }
 
-    // ---------------------------------------------------------------- pool invoices in clearing
+    // ---------------------------------------------------------------- pool invoices in clearing and payment
 
-    /// The demo story: the pool creates invoices to the supplier, then a loop clears.
-    function test_PoolInvoiceClearsInLoop() public {
+    /// The demo story: the pool creates invoices to the supplier, then a loop clears, then the rest is paid.
+    function test_PoolInvoiceClearsInLoopAndIsPaid() public {
         _join(ada, 1_000);
         _closeAndFinalize(); // ada owes supplier 1000 x 8e6 = 8,000e6
         groupBuy.invoiceBatch(poolId, 1);
-        uint256 poolInv = groupBuy.invoiceOf(poolId, ada);
+        uint256 poolInv = groupBuy.invoiceOf(poolId, _mem(ada));
         uint256 back = issueActive(ada, supplier, 3_000e6); // supplier owes ada
-        consent(ada);
-        consent(supplier);
-        netting.clear(ids2(poolInv, back));
+        clear(ids2(poolInv, back));
         assertEq(outstanding(poolInv), 5_000e6);
         assertEq(outstanding(back), 0);
+
+        fund(ada, 9_000e6);
+        openAccount(supplier);
+        pay(ada, supplier, poolInv, 5_000e6);
+        assertEq(outstanding(poolInv), 0);
+        assertEq(balanceOf(supplier), 5_000e6);
+        assertEq(balanceOf(ada), 4_000e6);
+    }
+
+    /// A member keeps its answer on clearing when its order becomes an invoice.
+    function test_PoolInvoiceKeepsClearingOff() public {
+        (externalEuint64 h, SideInput memory s, bytes memory p) =
+            encAmountSide(1_000, ada, _mem(ada), address(groupBuy));
+        s.clears = false;
+        vm.prank(_mem(ada));
+        groupBuy.join(poolId, h, s, p);
+        _closeAndFinalize();
+        groupBuy.invoiceBatch(poolId, 1);
+        assertFalse(netting.invoiceOf(groupBuy.invoiceOf(poolId, _mem(ada))).debtor.clears);
     }
 }

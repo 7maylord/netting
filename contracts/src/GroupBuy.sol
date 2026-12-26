@@ -3,21 +3,22 @@ pragma solidity ^0.8.27;
 
 import {FHE, euint8, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
-import {Netting} from "./Netting.sol";
+import {Netting, Side, SideInput, takeSide} from "./Netting.sol";
 
 /// @title GroupBuy
 /// @notice Firms pool encrypted orders to reach a supplier's wholesale price tier.
 ///
 /// Guarantees:
 ///  - GB-1 A supplier opens a pool with 1 to 3 public price tiers, a deadline and credit days.
-///  - GB-2 A member enters, changes or cancels an encrypted order before the deadline.
+///  - GB-2 A member enters, changes or cancels an encrypted order before the deadline. It joins from
+///         the wallet it uses with this supplier, so nobody else can tell which firm it is.
 ///  - GB-3 At close, only the tier reached becomes public. The pool total stays encrypted,
 ///         and nobody (not even the supplier) can decrypt it.
 ///  - GB-4 If a tier is reached, each member gets an Active invoice in Netting for
 ///         order x tier price, payable to the supplier.
 ///  - GB-5 The supplier can decrypt an order only after the pool succeeds.
 ///
-/// Public: pool terms, member list and count, and the tier reached.
+/// Public: the supplier, the pool terms, the number of members and the tier reached.
 /// Orders are capped at MAX_ORDER units under FHE (a larger order counts as MAX_ORDER), so that
 /// order x price always fits in 64 bits.
 contract GroupBuy is ZamaBscConfig {
@@ -43,7 +44,7 @@ contract GroupBuy is ZamaBscConfig {
     }
 
     struct Pool {
-        address supplier;
+        Side supplier;
         uint64 deadline;
         uint64 creditDays;
         uint8 tierCount;
@@ -69,6 +70,7 @@ contract GroupBuy is ZamaBscConfig {
     mapping(uint256 => Tier[MAX_TIERS]) private _tiers;
     mapping(uint256 => address[]) private _members;
     mapping(uint256 => mapping(address => MemberState)) public memberState;
+    mapping(uint256 => mapping(address => Side)) private _sideOf;
     mapping(uint256 => mapping(address => euint64)) private _orderOf;
     mapping(uint256 => mapping(address => uint256)) public invoiceOf; // pool => member => invoice id
 
@@ -108,8 +110,14 @@ contract GroupBuy is ZamaBscConfig {
     // ------------------------------------------------------------------ pools
 
     /// @notice GB-1. The caller (supplier) opens a pool. Tiers must have rising quantities and
-    ///         falling unit prices.
-    function openPool(Tier[] calldata tiers, uint64 deadline, uint64 creditDays) external returns (uint256 poolId) {
+    ///         falling unit prices. `proof` is for `me.number`.
+    function openPool(
+        Tier[] calldata tiers,
+        uint64 deadline,
+        uint64 creditDays,
+        SideInput calldata me,
+        bytes calldata proof
+    ) external returns (uint256 poolId) {
         uint256 n = tiers.length;
         if (n == 0 || n > MAX_TIERS) revert BadTiers();
         if (deadline <= block.timestamp) revert BadDeadline();
@@ -124,7 +132,7 @@ contract GroupBuy is ZamaBscConfig {
 
         poolId = ++poolCount;
         Pool storage p = _pools[poolId];
-        p.supplier = msg.sender;
+        p.supplier = takeSide(me, proof);
         p.deadline = deadline;
         p.creditDays = creditDays;
         p.tierCount = uint8(n);
@@ -138,14 +146,16 @@ contract GroupBuy is ZamaBscConfig {
     }
 
     /// @notice GB-2. Join with an encrypted order (units). A cancelled member can join again.
-    function join(uint256 poolId, externalEuint64 qty, bytes calldata proof) external {
+    /// @param proof One proof for `qty` and `me.number`.
+    function join(uint256 poolId, externalEuint64 qty, SideInput calldata me, bytes calldata proof) external {
         Pool storage p = _openPool(poolId);
-        if (msg.sender == p.supplier) revert SupplierCannotJoin(poolId);
+        if (msg.sender == p.supplier.wallet) revert SupplierCannotJoin(poolId);
         MemberState s = memberState[poolId][msg.sender];
         if (s == MemberState.Active) revert AlreadyMember(poolId, msg.sender);
         if (s == MemberState.None) _members[poolId].push(msg.sender);
         memberState[poolId][msg.sender] = MemberState.Active;
         ++p.activeMembers;
+        _sideOf[poolId][msg.sender] = takeSide(me, proof);
 
         euint64 order = _capped(FHE.fromExternal(qty, proof));
         _setOrder(poolId, msg.sender, order);
@@ -216,6 +226,8 @@ contract GroupBuy is ZamaBscConfig {
         Pool storage p = _get(poolId);
         if (p.state != PoolState.Succeeded) revert BadState(poolId, p.state);
         if (poolId > type(uint32).max) revert PoolTooLarge(poolId);
+        Side memory supplier = p.supplier;
+        FHE.allowTransient(supplier.number, address(netting));
         uint64 price = _tiers[poolId][p.tierReached - 1].unitPrice;
         uint64 due = p.deadline + p.creditDays * 1 days;
         address[] storage list = _members[poolId];
@@ -226,7 +238,7 @@ contract GroupBuy is ZamaBscConfig {
         for (; i < end; ++i) {
             address member = list[i];
             if (memberState[poolId][member] != MemberState.Active) continue;
-            _invoiceMember(poolId, p.supplier, member, price, due);
+            _invoiceMember(poolId, supplier, member, price, due);
             ++issued;
         }
         p.nextToInvoice = i;
@@ -249,17 +261,16 @@ contract GroupBuy is ZamaBscConfig {
         )
     {
         Pool storage p = _pools[poolId];
-        return
-            (
-                p.supplier,
-                p.deadline,
-                p.creditDays,
-                p.tierCount,
-                p.tierReached,
-                p.state,
-                p.activeMembers,
-                p.nextToInvoice
-            );
+        return (
+            p.supplier.wallet,
+            p.deadline,
+            p.creditDays,
+            p.tierCount,
+            p.tierReached,
+            p.state,
+            p.activeMembers,
+            p.nextToInvoice
+        );
     }
 
     function tierOf(uint256 poolId, uint8 index) external view returns (Tier memory) {
@@ -295,13 +306,15 @@ contract GroupBuy is ZamaBscConfig {
         if (block.timestamp > p.deadline) revert DeadlinePassed(poolId);
     }
 
-    function _invoiceMember(uint256 poolId, address supplier, address member, uint64 price, uint64 due) internal {
+    function _invoiceMember(uint256 poolId, Side memory supplier, address member, uint64 price, uint64 due) internal {
         euint64 order = _orderOf[poolId][member];
         euint64 amount = FHE.mul(order, price);
         FHE.allowTransient(amount, address(netting));
-        uint256 invoiceId = netting.issueFromPool(supplier, member, amount, due, uint32(poolId));
+        Side memory debtor = _sideOf[poolId][member];
+        FHE.allowTransient(debtor.number, address(netting));
+        uint256 invoiceId = netting.issueFromPool(supplier, debtor, amount, due, uint32(poolId));
         invoiceOf[poolId][member] = invoiceId;
-        FHE.allow(order, supplier);
+        FHE.allow(order, supplier.wallet);
         emit MemberInvoiced(poolId, member, invoiceId);
     }
 

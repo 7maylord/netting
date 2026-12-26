@@ -9,6 +9,7 @@ evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
 via_ir = false
+isolate = true # each call in a test is its own transaction, so FHE cost is counted as on chain
 fuzz = { runs = 64 }
 fs_permissions = [{ access = "read-write", path = "./deployments" }]
 

@@ -13,14 +13,10 @@ contract ClearingTest is NettingBase {
         uint256 a = issueActive(ada, chidi, 4_000_000e6);
         uint256 b = issueActive(musa, ada, 2_500_000e6);
         uint256 c = issueActive(chidi, musa, 3_000_000e6);
-        consent(ada);
-        consent(musa);
-        consent(chidi);
 
         vm.expectEmit(true, false, false, true);
         emit Netting.CycleCleared(1, ids3(a, b, c));
-        vm.prank(clearer);
-        uint256 cycleId = netting.clear(ids3(a, b, c));
+        uint256 cycleId = clear(ids3(a, b, c));
 
         assertEq(cycleId, 1);
         assertEq(netting.cycleCount(), 1);
@@ -31,22 +27,28 @@ contract ClearingTest is NettingBase {
         assertEq(original(a), 4_000_000e6);
         assertEq(original(b), 2_500_000e6);
         assertEq(original(c), 3_000_000e6);
-        // Each firm cleared 2.5m of receivables.
-        assertEq(cleared(ada), 2_500_000e6);
-        assertEq(cleared(musa), 2_500_000e6);
-        assertEq(cleared(chidi), 2_500_000e6);
         // Status stays Active: the rest can still be paid.
-        assertEq(uint8(netting.statusOf(a)), uint8(Netting.Status.Active));
+        assertEq(uint8(statusOf(a)), uint8(Netting.Status.Active));
+    }
+
+    /// The site shows past loops from this record, without searching the chain's history.
+    function test_Clear_KeepsARecordOfTheLoop() public {
+        uint256 a = issueActive(ada, musa, 700);
+        uint256 b = issueActive(musa, ada, 300);
+        vm.roll(1234);
+        Netting.Cycle memory c = netting.cycleOf(clear(ids2(a, b)));
+        assertEq(c.blockNumber, 1234);
+        assertEq(plaintextOf(c.taken), 300);
+        assertEq(c.ids.length, 2);
+        assertEq(c.ids[0], a);
+        assertEq(c.ids[1], b);
     }
 
     function test_Clear_StartIndexDoesNotMatter() public {
         uint256 a = issueActive(ada, chidi, 40);
         uint256 b = issueActive(musa, ada, 25);
         uint256 c = issueActive(chidi, musa, 30);
-        consent(ada);
-        consent(musa);
-        consent(chidi);
-        netting.clear(ids3(b, c, a));
+        clear(ids3(b, c, a));
         assertEq(outstanding(a), 15);
         assertEq(outstanding(b), 0);
         assertEq(outstanding(c), 5);
@@ -55,9 +57,7 @@ contract ClearingTest is NettingBase {
     function test_Clear_TwoFirmLoop() public {
         uint256 a = issueActive(ada, musa, 700); // musa owes ada
         uint256 b = issueActive(musa, ada, 300); // ada owes musa
-        consent(ada);
-        consent(musa);
-        netting.clear(ids2(a, b));
+        clear(ids2(a, b));
         assertEq(outstanding(a), 400);
         assertEq(outstanding(b), 0);
     }
@@ -65,9 +65,7 @@ contract ClearingTest is NettingBase {
     function test_Clear_EqualAmountsClearAll() public {
         uint256 a = issueActive(ada, musa, 500);
         uint256 b = issueActive(musa, ada, 500);
-        consent(ada);
-        consent(musa);
-        netting.clear(ids2(a, b));
+        clear(ids2(a, b));
         assertEq(outstanding(a), 0);
         assertEq(outstanding(b), 0);
     }
@@ -84,14 +82,13 @@ contract ClearingTest is NettingBase {
         _loopOfSize(16);
     }
 
-    /// Minimum in the last position, and an odd size, to test the tree min carry.
+    /// Minimum in the last position, and an odd size, to test the carry when pairs do not work out.
     function test_Clear_Loop5_MinLast() public {
         address[] memory firms = firmList(5);
         uint64[] memory amts = new uint64[](5);
         (amts[0], amts[1], amts[2], amts[3], amts[4]) = (90, 80, 70, 60, 7);
-        consentAll(firms);
         uint256[] memory ids = makeLoop(firms, amts);
-        netting.clear(ids);
+        clear(ids);
         for (uint256 i; i < 5; ++i) {
             assertEq(outstanding(ids[i]), amts[i] - 7);
         }
@@ -104,9 +101,8 @@ contract ClearingTest is NettingBase {
             amts[i] = uint64(100 + i);
         }
         amts[0] = 3;
-        consentAll(firms);
         uint256[] memory ids = makeLoop(firms, amts);
-        netting.clear(ids);
+        clear(ids);
         for (uint256 i; i < 7; ++i) {
             assertEq(outstanding(ids[i]), amts[i] - 3);
         }
@@ -114,24 +110,16 @@ contract ClearingTest is NettingBase {
 
     /// A firm can sit twice in one loop (figure eight): ada -> musa -> ada -> chidi -> ada.
     function test_Clear_FigureEight() public {
-        uint256 e1 = issueActive(musa, ada, 50); // ada owes musa
-        uint256 e2 = issueActive(ada, musa, 60); // musa owes ada
-        uint256 e3 = issueActive(chidi, ada, 70); // ada owes chidi
-        uint256 e4 = issueActive(ada, chidi, 80); // chidi owes ada
-        consent(ada);
-        consent(musa);
-        consent(chidi);
         uint256[] memory ids = new uint256[](4);
-        (ids[0], ids[1], ids[2], ids[3]) = (e1, e2, e3, e4);
-        netting.clear(ids);
-        assertEq(outstanding(e1), 0);
-        assertEq(outstanding(e2), 10);
-        assertEq(outstanding(e3), 20);
-        assertEq(outstanding(e4), 30);
-        // ada is creditor of two edges in the loop, so it cleared 2 x 50.
-        assertEq(cleared(ada), 100);
-        assertEq(cleared(musa), 50);
-        assertEq(cleared(chidi), 50);
+        ids[0] = issueActive(musa, ada, 50); // ada owes musa
+        ids[1] = issueActive(ada, musa, 60); // musa owes ada
+        ids[2] = issueActive(chidi, ada, 70); // ada owes chidi
+        ids[3] = issueActive(ada, chidi, 80); // chidi owes ada
+        clear(ids);
+        assertEq(outstanding(ids[0]), 0);
+        assertEq(outstanding(ids[1]), 10);
+        assertEq(outstanding(ids[2]), 20);
+        assertEq(outstanding(ids[3]), 30);
     }
 
     /// Parallel invoices between the same two firms are separate edges.
@@ -139,9 +127,7 @@ contract ClearingTest is NettingBase {
         uint256 a1 = issueActive(ada, musa, 100);
         uint256 a2 = issueActive(ada, musa, 999); // not in the loop
         uint256 b = issueActive(musa, ada, 40);
-        consent(ada);
-        consent(musa);
-        netting.clear(ids2(a1, b));
+        clear(ids2(a1, b));
         assertEq(outstanding(a1), 60);
         assertEq(outstanding(a2), 999);
         assertEq(outstanding(b), 0);
@@ -150,64 +136,97 @@ contract ClearingTest is NettingBase {
     function test_Clear_ZeroEdgeIsNoOp() public {
         uint256 a = issueActive(ada, musa, 100);
         uint256 b = issueActive(musa, ada, 40);
-        consent(ada);
-        consent(musa);
-        netting.clear(ids2(a, b));
-        netting.clear(ids2(a, b)); // b is 0 now
+        clear(ids2(a, b));
+        uint256 again = clear(ids2(a, b)); // b is 0 now
         assertEq(outstanding(a), 60);
         assertEq(outstanding(b), 0);
-        assertEq(cleared(ada), 40);
-        assertEq(netting.cycleCount(), 2);
-    }
-
-    function test_Clear_RepeatedLoopsAddToClearedTotal() public {
-        uint256 a = issueActive(ada, musa, 100);
-        uint256 b = issueActive(musa, ada, 40);
-        uint256 c = issueActive(musa, ada, 25);
-        consent(ada);
-        consent(musa);
-        netting.clear(ids2(a, b));
-        netting.clear(ids2(a, c));
-        assertEq(outstanding(a), 35);
-        assertEq(cleared(ada), 65);
-        assertEq(cleared(musa), 65);
+        assertEq(plaintextOf(netting.cycleOf(again).taken), 0);
     }
 
     function test_Clear_AfterPartialPay() public {
         uint256 a = issueActive(ada, musa, 100);
         uint256 b = issueActive(musa, ada, 90);
         fund(ada, 1_000);
-        pay(ada, b, 60); // b is now 30
-        consent(ada);
-        consent(musa);
-        netting.clear(ids2(a, b));
+        openAccount(musa);
+        pay(ada, musa, b, 60); // b is now 30
+        clear(ids2(a, b));
         assertEq(outstanding(a), 70);
         assertEq(outstanding(b), 0);
+    }
+
+    // ---------------------------------------------------------------- CLR-1 the contract checks the loop
+
+    /// The contract cannot refuse a wrong loop, because a refusal would tell everyone which sides do
+    /// not belong together. It goes through and takes nothing off.
+    function test_Clear_NotALoopTakesNothing() public {
+        uint256 a = issueActive(ada, musa, 10); // musa owes ada
+        uint256 b = issueActive(chidi, ada, 20); // ada owes chidi
+        uint256 c = issueActive(bola, chidi, 30); // chidi owes bola; bola is not musa
+        uint256 cycle = clear(ids3(a, b, c));
+        _untouched(a, 10);
+        _untouched(b, 20);
+        _untouched(c, 30);
+        assertEq(plaintextOf(netting.cycleOf(cycle).taken), 0);
+    }
+
+    /// Every link counts, wherever the break is.
+    function test_Clear_OneWrongLinkTakesNothing() public {
+        uint256 a = issueActive(ada, chidi, 40); // chidi owes ada
+        uint256 b = issueActive(musa, ada, 25); // ada owes musa
+        uint256 c = issueActive(chidi, bola, 30); // bola owes chidi; it should be musa
+        clear(ids3(a, b, c)); // break between b and c
+        clear(ids3(b, c, a)); // the same break, now between the first two
+        clear(ids3(c, a, b)); // and now between the last and the first
+        _untouched(a, 40);
+        _untouched(b, 25);
+        _untouched(c, 30);
+    }
+
+    function test_Clear_WrongDirectionTakesNothing() public {
+        uint256 a = issueActive(ada, chidi, 40);
+        uint256 b = issueActive(musa, ada, 25);
+        uint256 c = issueActive(chidi, musa, 30);
+        clear(ids3(a, c, b)); // reversed order
+        _untouched(a, 40);
+        _untouched(b, 25);
+        _untouched(c, 30);
+    }
+
+    /// A firm with a wrong number is only hurting itself: mallory bills musa under a made-up number,
+    /// so no loop through that invoice can close.
+    function test_Clear_StrangerCannotTakeAFirmsPlace() public {
+        uint256 a = issueActive(ada, musa, 100); // musa owes ada
+        uint256 b = issueActive(outsider, musa, 100); // not ada: musa owes a stranger
+        uint256 c = issueActive(chidi, ada, 100); // ada owes chidi
+        uint256 d = issueActive(musa, chidi, 100); // chidi owes musa
+        clear(ids3(b, c, d)); // the stranger offers its invoice in place of ada's
+        _untouched(b, 100);
+        _untouched(c, 100);
+        clear(ids3(a, c, d));
+        assertEq(outstanding(a), 0);
     }
 
     // ---------------------------------------------------------------- CLR-4 net position
 
     function test_Clear_NetPositionUnchanged() public {
-        uint256 a = issueActive(ada, chidi, 4_000);
-        uint256 b = issueActive(musa, ada, 2_500);
-        uint256 c = issueActive(chidi, musa, 3_000);
-        uint256 x = issueActive(ada, bola, 777); // outside the loop
-        consent(ada);
-        consent(musa);
-        consent(chidi);
-        consent(bola);
-        uint256[] memory all = new uint256[](4);
-        (all[0], all[1], all[2], all[3]) = (a, b, c, x);
+        uint256[4] memory ids = [
+            issueActive(ada, chidi, 4_000),
+            issueActive(musa, ada, 2_500),
+            issueActive(chidi, musa, 3_000),
+            issueActive(ada, bola, 777) // outside the loop
+        ];
+        address[4] memory creditors = [ada, musa, chidi, ada];
+        address[4] memory debtors = [chidi, ada, musa, bola];
         address[4] memory firms = [ada, musa, chidi, bola];
         int256[4] memory before;
-        for (uint256 i; i < 4; ++i) {
-            before[i] = _net(firms[i], all);
+        for (uint256 f; f < 4; ++f) {
+            before[f] = _net(firms[f], ids, creditors, debtors);
         }
-        netting.clear(ids3(a, b, c));
-        for (uint256 i; i < 4; ++i) {
-            assertEq(_net(firms[i], all), before[i]);
+        clear(ids3(ids[0], ids[1], ids[2]));
+        for (uint256 f; f < 4; ++f) {
+            assertEq(_net(firms[f], ids, creditors, debtors), before[f]);
         }
-        assertEq(outstanding(x), 777);
+        assertEq(outstanding(ids[3]), 777);
     }
 
     // ---------------------------------------------------------------- reverts: shape
@@ -219,10 +238,8 @@ contract ClearingTest is NettingBase {
 
     function test_Clear_RevertsOnOne() public {
         uint256 a = issueActive(ada, musa, 1);
-        uint256[] memory ids = new uint256[](1);
-        ids[0] = a;
         vm.expectRevert(abi.encodeWithSelector(Netting.BadLength.selector, 1));
-        netting.clear(ids);
+        netting.clear(ids1(a));
     }
 
     function test_Clear_RevertsOn17() public {
@@ -230,44 +247,25 @@ contract ClearingTest is NettingBase {
         netting.clear(new uint256[](17));
     }
 
-    function test_Clear_RevertsOnNotALoop() public {
-        uint256 a = issueActive(ada, musa, 10); // musa owes ada
-        uint256 b = issueActive(chidi, ada, 10); // ada owes chidi
-        uint256 c = issueActive(bola, chidi, 10); // chidi owes bola; bola is not musa
-        consent(ada);
-        consent(musa);
-        consent(chidi);
-        consent(bola);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NotACycle.selector, 2));
-        netting.clear(ids3(a, b, c));
-    }
-
-    function test_Clear_RevertsOnWrongDirection() public {
-        uint256 a = issueActive(ada, chidi, 40);
-        uint256 b = issueActive(musa, ada, 25);
-        uint256 c = issueActive(chidi, musa, 30);
-        consent(ada);
-        consent(musa);
-        consent(chidi);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NotACycle.selector, 0));
-        netting.clear(ids3(a, c, b)); // reversed order
-    }
-
+    /// The same invoice twice would take the amount off it twice.
     function test_Clear_RevertsOnDuplicateIds() public {
         uint256 a = issueActive(ada, musa, 10);
         uint256 b = issueActive(musa, ada, 10);
-        consent(ada);
-        consent(musa);
         uint256[] memory ids = new uint256[](4);
         (ids[0], ids[1], ids[2], ids[3]) = (a, b, a, b); // a valid loop shape, but reused ids
+        vm.prank(clearer);
         vm.expectRevert(abi.encodeWithSelector(Netting.DuplicateInvoice.selector, a));
         netting.clear(ids);
     }
 
     function test_Clear_RevertsOnUnknownId() public {
         uint256 a = issueActive(ada, musa, 10);
+        vm.startPrank(clearer);
         vm.expectRevert(abi.encodeWithSelector(Netting.UnknownInvoice.selector, 99));
         netting.clear(ids2(99, a));
+        vm.expectRevert(abi.encodeWithSelector(Netting.UnknownInvoice.selector, 99));
+        netting.clear(ids2(a, 99));
+        vm.stopPrank();
     }
 
     // ---------------------------------------------------------------- reverts: status
@@ -275,116 +273,97 @@ contract ClearingTest is NettingBase {
     function test_Clear_RevertsOnProposed() public {
         uint256 a = issueActive(ada, musa, 10);
         uint256 b = issueProposed(musa, ada, 10);
-        consent(ada);
-        consent(musa);
-        vm.expectRevert(abi.encodeWithSelector(Netting.BadStatus.selector, b, Netting.Status.Proposed));
-        netting.clear(ids2(a, b));
+        _revertsWith(a, b, abi.encodeWithSelector(Netting.BadStatus.selector, b, Netting.Status.Proposed));
     }
 
     function test_Clear_RevertsOnRejected() public {
         uint256 a = issueActive(ada, musa, 10);
         uint256 b = issueProposed(musa, ada, 10);
-        vm.prank(ada);
+        vm.prank(wal(ada, musa));
         netting.reject(b);
-        consent(ada);
-        consent(musa);
-        vm.expectRevert(abi.encodeWithSelector(Netting.BadStatus.selector, b, Netting.Status.Rejected));
-        netting.clear(ids2(a, b));
+        _revertsWith(a, b, abi.encodeWithSelector(Netting.BadStatus.selector, b, Netting.Status.Rejected));
     }
 
     function test_Clear_RevertsOnClosed() public {
         uint256 a = issueActive(ada, musa, 10);
         uint256 b = issueActive(musa, ada, 10);
-        vm.prank(ada);
+        vm.prank(wal(ada, musa));
         netting.close(a);
-        consent(ada);
-        consent(musa);
-        vm.expectRevert(abi.encodeWithSelector(Netting.BadStatus.selector, a, Netting.Status.Closed));
-        netting.clear(ids2(a, b));
+        _revertsWith(a, b, abi.encodeWithSelector(Netting.BadStatus.selector, a, Netting.Status.Closed));
     }
 
-    // ---------------------------------------------------------------- reverts: consent (CLR-3)
+    // ---------------------------------------------------------------- CLR-3 both firms allow it
 
-    function test_Clear_RevertsWithoutAnyConsent() public {
+    /// Each firm in a loop learns the loop minimum, so one firm's no is enough, on either side.
+    function test_Clear_RevertsWhenEitherSideSaysNo() public {
         uint256 a = issueActive(ada, musa, 10);
         uint256 b = issueActive(musa, ada, 10);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, ada, musa));
-        netting.clear(ids2(a, b));
+        address[2] memory sides = [wal(ada, musa), wal(musa, ada)];
+        for (uint256 i; i < 2; ++i) {
+            setClearing(sides[i], a, false);
+            _revertsWith(a, b, abi.encodeWithSelector(Netting.ClearingOff.selector, a));
+            setClearing(sides[i], a, true);
+        }
+        clear(ids2(a, b));
+        assertEq(outstanding(a), 0);
     }
 
-    function test_Clear_RevertsWhenOneFirmMissing() public {
-        uint256 a = issueActive(ada, chidi, 40);
-        uint256 b = issueActive(musa, ada, 25);
-        uint256 c = issueActive(chidi, musa, 30);
-        consent(ada);
-        consent(chidi);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, musa, ada));
-        netting.clear(ids3(a, b, c));
-    }
-
-    function test_Clear_RevertsAfterConsentWithdrawn() public {
+    /// CLR-1. Two firms that owe each other need nobody's help.
+    function test_Clear_AFirmClearsItsOwnInvoices() public {
         uint256 a = issueActive(ada, musa, 10);
-        uint256 b = issueActive(musa, ada, 10);
-        consent(ada);
-        consent(musa);
-        vm.prank(ada);
-        netting.setClearingPeers(one(musa), false);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, ada, musa));
+        uint256 b = issueActive(musa, ada, 4);
+        address[3] memory strangers = [outsider, ada, wal(ada, chidi)]; // only the wallet on them counts
+        for (uint256 i; i < 3; ++i) {
+            _notAllowed(strangers[i], ids2(a, b));
+        }
+        vm.prank(wal(ada, musa));
         netting.clear(ids2(a, b));
+        assertEq(outstanding(a), 6);
     }
 
-    /// M-1 regression. Every firm in a cleared loop learns the loop minimum. Ada and musa trust
-    /// each other, not chidi. Chidi is owed by musa and owes ada, so it can build the loop
-    /// chidi -> ada -> musa -> chidi. Under a global consent flag that cleared, and chidi saw its
-    /// own invoice drop by 5: the exact amount ada owes musa, an invoice chidi is not party to.
-    function test_Clear_RevertsWhenAFirmDoesNotTrustAThirdParty() public {
-        uint256 x = issueActive(ada, chidi, 100); // chidi owes ada
-        uint256 y = issueActive(musa, ada, 5); // ada owes musa: the private invoice
-        uint256 z = issueActive(chidi, musa, 100); // musa owes chidi
-        vm.prank(ada);
-        netting.setClearingPeers(one(musa), true);
-        vm.prank(musa);
-        netting.setClearingPeers(one(ada), true);
-        consent(chidi); // the attacker trusts everyone; that does not help it
-
-        vm.prank(chidi);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, ada, chidi));
-        netting.clear(ids3(x, y, z));
-        assertEq(outstanding(x), 100); // chidi learned nothing
-
-        // Once ada and musa both accept chidi, the same loop clears.
-        consent(ada);
-        consent(musa);
-        netting.clear(ids3(x, y, z));
-        assertEq(outstanding(x), 95);
-        assertEq(outstanding(y), 0);
-    }
-
-    /// Trust is one-way: musa trusting ada does not let ada clear with musa.
-    function test_Clear_RevertsOnOneWayTrust() public {
-        uint256 a = issueActive(ada, musa, 10);
-        uint256 b = issueActive(musa, ada, 10);
-        vm.prank(musa);
-        netting.setClearingPeers(one(ada), true);
-        vm.expectRevert(abi.encodeWithSelector(Netting.NotTrusted.selector, ada, musa));
-        netting.clear(ids2(a, b));
+    /// CLR-1. A firm in a loop learns whether it was a real one. With a stranger's invoice between two
+    /// of her own, ada could ask "is this musa owing chidi?" about every invoice on the chain.
+    function test_Clear_AFirmCannotTestAStrangersInvoice() public {
+        uint256 a = issueActive(musa, ada, 10); // ada owes musa
+        uint256 b = issueActive(chidi, musa, 10); // musa owes chidi: none of ada's business
+        uint256 c = issueActive(ada, chidi, 10); // chidi owes ada
+        _notAllowed(wal(ada, musa), ids3(a, b, c));
+        _notAllowed(wal(ada, chidi), ids3(a, b, c));
+        clear(ids3(a, b, c)); // the clearer may
+        assertEq(outstanding(b), 0);
     }
 
     function test_Clear_FailedCallChangesNothing() public {
         uint256 a = issueActive(ada, chidi, 40);
         uint256 b = issueActive(musa, ada, 25);
         uint256 c = issueActive(chidi, musa, 30);
-        consent(ada);
-        consent(chidi);
+        setClearing(wal(musa, chidi), c, false);
+        vm.prank(clearer);
         vm.expectRevert();
         netting.clear(ids3(a, b, c));
-        assertEq(outstanding(a), 40);
-        assertEq(outstanding(b), 25);
-        assertEq(outstanding(c), 30);
+        _untouched(a, 40);
+        _untouched(b, 25);
+        _untouched(c, 30);
         assertEq(netting.cycleCount(), 0);
     }
 
     // ---------------------------------------------------------------- helpers
+
+    function _untouched(uint256 id, uint64 amount) internal {
+        assertEq(outstanding(id), amount);
+    }
+
+    function _notAllowed(address who, uint256[] memory ids) internal {
+        vm.prank(who);
+        vm.expectRevert(Netting.NotAllowed.selector);
+        netting.clear(ids);
+    }
+
+    function _revertsWith(uint256 a, uint256 b, bytes memory err) internal {
+        vm.prank(clearer);
+        vm.expectRevert(err);
+        netting.clear(ids2(a, b));
+    }
 
     function _loopOfSize(uint256 k) internal {
         address[] memory firms = firmList(k);
@@ -394,26 +373,26 @@ contract ClearingTest is NettingBase {
             amts[i] = uint64(1_000 + ((i * 7919) % 997));
             if (amts[i] < min) min = amts[i];
         }
-        consentAll(firms);
         uint256[] memory ids = makeLoop(firms, amts);
-        netting.clear(ids);
+        assertEq(plaintextOf(netting.cycleOf(clear(ids)).taken), min);
         uint256 zeros;
         for (uint256 i; i < k; ++i) {
             uint64 left = outstanding(ids[i]);
             assertEq(left, amts[i] - min);
             if (left == 0) ++zeros;
-            assertEq(cleared(firms[i]), min);
         }
         assertGe(zeros, 1);
     }
 
     /// what the firm is owed minus what it owes, over `ids`
-    function _net(address firm, uint256[] memory ids) internal returns (int256 net) {
-        for (uint256 i; i < ids.length; ++i) {
-            (address cr, address db,,,) = netting.invoiceOf(ids[i]);
+    function _net(address who, uint256[4] memory ids, address[4] memory creditors, address[4] memory debtors)
+        internal
+        returns (int256 net)
+    {
+        for (uint256 i; i < 4; ++i) {
             int256 o = int256(uint256(outstanding(ids[i])));
-            if (cr == firm) net += o;
-            if (db == firm) net -= o;
+            if (creditors[i] == who) net += o;
+            if (debtors[i] == who) net -= o;
         }
     }
 }

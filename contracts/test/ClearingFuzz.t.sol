@@ -3,7 +3,7 @@ pragma solidity ^0.8.27;
 
 import {NettingBase} from "./Base.t.sol";
 
-/// @dev CLR-2 with random amounts and loop sizes.
+/// @dev CLR-1 and CLR-2 with random amounts and loop sizes.
 contract ClearingFuzzTest is NettingBase {
     function testFuzz_Clear_ThreeFirms(uint64 x, uint64 y, uint64 z) public {
         address[] memory firms = firmList(3);
@@ -23,22 +23,36 @@ contract ClearingFuzzTest is NettingBase {
         _check(firms, amts);
     }
 
+    /// Any one invoice swapped for one between two other firms: nothing may move.
+    function testFuzz_Clear_AnyBreakTakesNothing(uint8 rawK, uint8 rawAt, uint64 amount) public {
+        uint256 k = 3 + (uint256(rawK) % 6); // 3..8
+        address[] memory firms = firmList(k);
+        uint64[] memory amts = new uint64[](k);
+        for (uint256 i; i < k; ++i) {
+            amts[i] = amount;
+        }
+        uint256[] memory ids = makeLoop(firms, amts);
+        ids[rawAt % k] = issueActive(outsider, bola, amount);
+        clear(ids);
+        for (uint256 i; i < k; ++i) {
+            assertEq(outstanding(ids[i]), amount);
+        }
+    }
+
     function _check(address[] memory firms, uint64[] memory amts) internal {
         uint256 k = firms.length;
         uint64 min = type(uint64).max;
         for (uint256 i; i < k; ++i) {
             if (amts[i] < min) min = amts[i];
         }
-        consentAll(firms);
         uint256[] memory ids = makeLoop(firms, amts);
-        netting.clear(ids);
+        assertEq(plaintextOf(netting.cycleOf(clear(ids)).taken), min, "taken");
         bool someZero;
         for (uint256 i; i < k; ++i) {
             uint64 left = outstanding(ids[i]);
             assertEq(left, amts[i] - min, "outstanding = old - min");
             assertLe(left, amts[i], "never grows");
             assertEq(original(ids[i]), amts[i], "original unchanged");
-            assertEq(cleared(firms[i]), min, "cleared total");
             if (left == 0) someZero = true;
         }
         assertTrue(someZero, "at least one edge is 0");

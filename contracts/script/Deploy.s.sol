@@ -2,6 +2,7 @@
 pragma solidity ^0.8.27;
 
 import {Script, console} from "forge-std/Script.sol";
+import {Vm} from "forge-std/Vm.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {NettingToken} from "../src/NettingToken.sol";
 import {Netting} from "../src/Netting.sol";
@@ -9,7 +10,8 @@ import {GroupBuy} from "../src/GroupBuy.sol";
 
 /// @notice Deploys Netting on BSC testnet (chain 97).
 /// @dev Env (forge reads contracts/.env):
-///   PRIVATE_KEY          - the deployer key. It becomes Netting's owner (setIssuer, once).
+///   PRIVATE_KEY          - the deployer key. It becomes Netting's owner (setIssuer once, setClearer).
+///   CLEARER_PRIVATE_KEY  - the clearing bot's key. Only its address and public key go on chain.
 ///   PAY_TOKEN (optional) - an ERC-7984 token address. Zama's cUSDCMock on BSC testnet is
 ///                          0xbD875FBC6048461f703691793049Da082CeF9e78. If not set, the script
 ///                          deploys NettingToken (open faucet, easier for the demo).
@@ -19,6 +21,7 @@ contract Deploy is Script {
     function run() external returns (address token, address netting, address groupBuy) {
         require(block.chainid == 97 || block.chainid == 31337, "Netting: BSC testnet (97) only");
         token = vm.envOr("PAY_TOKEN", address(0));
+        Vm.Wallet memory clearer = vm.createWallet(vm.envUint("CLEARER_PRIVATE_KEY"));
 
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
         if (token == address(0)) {
@@ -27,6 +30,7 @@ contract Deploy is Script {
         Netting n = new Netting(IERC7984(token));
         GroupBuy g = new GroupBuy(n);
         n.setIssuer(address(g));
+        n.setClearer(clearer.addr, bytes32(clearer.publicKeyX));
         vm.stopBroadcast();
 
         netting = address(n);
@@ -37,8 +41,6 @@ contract Deploy is Script {
 
         string memory json = "deployment";
         vm.serializeUint(json, "chainId", block.chainid);
-        // at or before the real deploy block: set NEXT_PUBLIC_DEPLOY_BLOCK to it (PeerSet scan start)
-        vm.serializeUint(json, "deployBlock", block.number);
         vm.serializeAddress(json, "payToken", token);
         vm.serializeAddress(json, "netting", netting);
         string memory out = vm.serializeAddress(json, "groupBuy", groupBuy);
