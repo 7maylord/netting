@@ -27,9 +27,9 @@ export type SealedCode = { code: Hex; codeKey: Hex };
  * What a partner wallet is for: private invoices, group buys, or to see an invoice that a partner shared.
  * The supplier's name is public in a group buy, so a wallet from there on a private invoice would show who
  * is on that one. Each use has wallets of its own, so that this cannot happen, whatever two firms do at once.
+ * For `view`, `n` is the number of the invoice.
  */
-export const USES = ["invoice", "pool", "view"] as const;
-export type Use = (typeof USES)[number];
+export type Use = "invoice" | "pool" | "view";
 
 /** What the firm's wallet signs. Every wallet of every firm comes from this text: never change it. */
 export const SECRET_MESSAGE =

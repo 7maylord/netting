@@ -23,10 +23,19 @@ export function openEdges(invoices: Pick<ChainInvoice, "id" | "status" | "credit
   });
 }
 
+/** In another order each time: where the search runs into its limit, the next round looks at other invoices. */
+const shuffled = <T>(list: T[]) =>
+  list
+    .map((x) => ({ x, at: Math.random() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ x }) => x);
+
+const MOST = 20; // loops in one round. Each takes about two seconds, and the site has to answer within a minute.
+
 type Graph = { invoices: number; edges: Edge[]; cycles: { ids: readonly number[] }[] };
 
 export async function clearRound(g: Graph, clear: (ids: number[]) => Promise<unknown>, log: (s: string) => void = () => {}) {
-  const round = pickRound(findLoops(g.edges, g.cycles.map((c) => ({ ids: [...c.ids] }))));
+  const round = shuffled(pickRound(findLoops(shuffled(g.edges), g.cycles.map((c) => ({ ids: [...c.ids] }))))).slice(0, MOST);
   log(`${g.invoices} invoices, ${g.cycles.length} loops cleared before, ${round.length} to clear now`);
   const cleared: number[][] = [];
   let failed = 0;

@@ -6,40 +6,49 @@
  * go down, so clearing the same invoices again always moves nothing.
  * Finds simple cycles up to `maxLen` (the contract allows 2..16), then picks them greedily:
  * shortest first, each invoice at most once. Amounts are unknown, so short loops are the best guess.
+ *
+ * Anyone can accept their own invoices, and a few dozen of those can hold millions of loops or dead ends.
+ * So the search has limits for each invoice it starts from: such a party runs into them, and the loops of
+ * others are still found.
  */
 export type Edge = { id: number; debtor: string; creditor: string };
 export type Loop = { ids: number[]; firms: string[] };
 
-export function findLoops(edges: Edge[], cleared: { ids: number[] }[], maxLen = 16, cap = 200): Loop[] {
-  const nodes = [...new Set(edges.flatMap((e) => [e.debtor, e.creditor]))].sort();
-  const rank = new Map(nodes.map((n, i) => [n, i]));
+const STEPS = 1_000; // invoices to look at after this one: every loop of 4 where each firm owes 9 others
+const LOOPS = 20; // through this one in one round. The next round finds the next ones.
+
+export function findLoops(edges: Edge[], cleared: { ids: number[] }[], maxLen = 16): Loop[] {
+  const owed = new Map<string, Edge[]>(); // by the firm that owes
+  for (const e of edges) {
+    const list = owed.get(e.debtor);
+    if (list) list.push(e);
+    else owed.set(e.debtor, [e]);
+  }
   const found: Loop[] = [];
   const keyOf = (ids: number[]) => [...ids].sort((a, b) => a - b).join(",");
   const seen = new Set(cleared.map((c) => keyOf(c.ids)));
 
-  // Bounded DFS from each start node; only visit nodes ranked >= start, so each cycle is found from its smallest node.
-  for (const start of nodes) {
-    const r0 = rank.get(start)!;
-    const stack: { node: string; ids: number[]; firms: string[] }[] = [{ node: start, ids: [], firms: [start] }];
-    while (stack.length && found.length < cap) {
-      const cur = stack.pop()!;
-      for (const e of edges) {
-        if (e.debtor !== cur.node || cur.ids.includes(e.id)) continue;
-        const next = e.creditor;
-        if (next === start) {
-          const ids = [...cur.ids, e.id];
-          const key = keyOf(ids);
-          if (ids.length >= 2 && !seen.has(key)) {
-            seen.add(key);
-            found.push({ ids, firms: cur.firms });
-          }
-          continue;
+  // From each invoice, one further at a time, so short loops come first. Only through firms that sort after the
+  // one that owes it, so that each loop is found once, from its first firm.
+  for (const { id, debtor: start, creditor } of edges) {
+    let steps = STEPS;
+    let loops = LOOPS;
+    let paths: Loop[] = creditor > start ? [{ ids: [id], firms: [start, creditor] }] : [];
+    for (let length = 2; length <= maxLen && paths.length; length++) {
+      const longer: Loop[] = [];
+      for (const { ids, firms } of paths) {
+        for (const e of owed.get(firms[length - 1]) ?? []) {
+          if (!steps || !loops) break;
+          steps--;
+          const path = [...ids, e.id];
+          if (e.creditor > start && !firms.includes(e.creditor)) longer.push({ ids: path, firms: [...firms, e.creditor] });
+          if (e.creditor !== start || seen.has(keyOf(path))) continue;
+          seen.add(keyOf(path));
+          found.push({ ids: path, firms });
+          loops--;
         }
-        if (rank.get(next)! < r0) continue;
-        if (cur.firms.includes(next)) continue; // simple cycles only
-        if (cur.ids.length + 1 >= maxLen) continue;
-        stack.push({ node: next, ids: [...cur.ids, e.id], firms: [...cur.firms, next] });
       }
+      paths = longer;
     }
   }
   found.sort((a, b) => a.ids.length - b.ids.length || a.ids[0] - b.ids[0]);

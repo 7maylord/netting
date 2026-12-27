@@ -9,7 +9,7 @@ import type { Address } from "viem";
 import { ADDR, LIVE } from "./env";
 import { DEMO_FIRMS, DEMO_POOL_META, CHIDI } from "./engine/demo";
 import type { Engine, Step } from "./engine/types";
-import { EMPTY, stillCurrent, type Amounts, type Firm, type PoolMeta, type Reading, type Snapshot } from "./types";
+import { EMPTY, stillCurrent, unnamed, type Amounts, type Firm, type PoolMeta, type Reading, type Snapshot } from "./types";
 import { loadRate, useFx, type Fx } from "./fx";
 import { useWallet } from "./wallet";
 import { same, short } from "./format";
@@ -174,6 +174,15 @@ export function NetProvider({ children }: { children: ReactNode }) {
   }
 
   // directory
+  const loadNames = useCallback(async () => {
+    try {
+      const [f, m] = await Promise.all([fetch("/api/firms").then((r) => (r.ok ? r.json() : null)), fetch("/api/pools/meta").then((r) => (r.ok ? r.json() : null))]);
+      if (f?.firms) setFirms((cur) => ({ ...cur, ...Object.fromEntries((f.firms as Firm[]).map((x) => [x.address.toLowerCase(), x])) }));
+      if (m?.meta) setPoolMeta((cur) => ({ ...cur, ...Object.fromEntries((m.meta as PoolMeta[]).map((x) => [x.poolId, x])) }));
+    } catch {
+      /* directory is optional */
+    }
+  }, []);
   useEffect(() => {
     const local = readLocal<Record<string, Firm>>(FIRMS_KEY, {});
     const base: Record<string, Firm> = {};
@@ -185,17 +194,8 @@ export function NetProvider({ children }: { children: ReactNode }) {
     const baseMeta: Record<number, PoolMeta> = {};
     if (!LIVE) DEMO_POOL_META.forEach((m) => (baseMeta[m.poolId] = m));
     setPoolMeta({ ...baseMeta, ...localMeta });
-    if (!LIVE) return;
-    (async () => {
-      try {
-        const [f, m] = await Promise.all([fetch("/api/firms").then((r) => (r.ok ? r.json() : null)), fetch("/api/pools/meta").then((r) => (r.ok ? r.json() : null))]);
-        if (f?.firms) setFirms((cur) => ({ ...cur, ...Object.fromEntries((f.firms as Firm[]).map((x) => [x.address.toLowerCase(), x])) }));
-        if (m?.meta) setPoolMeta((cur) => ({ ...cur, ...Object.fromEntries((m.meta as PoolMeta[]).map((x) => [x.poolId, x])) }));
-      } catch {
-        /* directory is optional */
-      }
-    })();
-  }, []);
+    if (LIVE) void loadNames();
+  }, [loadNames]);
 
   const nameOf = useCallback((a?: string) => (a ? firms[a.toLowerCase()]?.name ?? short(a) : ""), [firms]);
 
@@ -228,6 +228,11 @@ export function NetProvider({ children }: { children: ReactNode }) {
       if (r.status === 503) return false;
       if (r.status === 401) {
         if (!(await signIn())) return false;
+        r = await send();
+      }
+      // 403: not the supplier of that pool. Right after opening it, the server's node may not have that block yet.
+      for (let left = 4; r.status === 403 && left; left--) {
+        await new Promise((done) => setTimeout(done, 1500));
         r = await send();
       }
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "The server refused.");
@@ -324,6 +329,13 @@ export function NetProvider({ children }: { children: ReactNode }) {
     () => Object.fromEntries(Object.entries(poolMeta).filter(([id, m]) => !m.supplier || same(m.supplier, snap.pools.find((p) => p.id === Number(id))?.supplier))),
     [poolMeta, snap.pools],
   );
+  // Something newer than the names: look again, with every snapshot until its name is there.
+  const nameless = LIVE && unnamed(snap, firms, shownMeta);
+  useEffect(() => {
+    // the server is the external system; the names are set when it answers
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (nameless) void loadNames();
+  }, [nameless, snap, loadNames]);
 
   const setDemoMe = useCallback((a: Address) => {
     setDemoMeState(a);

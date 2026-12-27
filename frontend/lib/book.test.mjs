@@ -64,7 +64,7 @@ test("in a group buy the supplier is public, and only the supplier knows its buy
 });
 
 test("a viewer knows who shared the invoice, and not who is on it", () => {
-  const inv = { ...bill(1, ada, bayo), viewers: [wallet(chidi, ada, 0, "view")] };
+  const inv = { ...bill(1, ada, bayo), viewers: [wallet(chidi, ada, 1, "view")] };
   const seen = book(chidi, [inv]).invoice(inv);
   assert.equal(seen.mine, undefined);
   assert.equal(seen.sharedBy, ada.owner);
@@ -74,6 +74,16 @@ test("a viewer knows who shared the invoice, and not who is on it", () => {
   // Ada shared it, so she can name the viewer. Bayo cannot.
   assert.deepEqual(book(ada, [inv]).invoice(inv).viewers, [chidi.owner]);
   assert.deepEqual(book(bayo, [inv]).invoice(inv).viewers, inv.viewers);
+});
+
+// Who may read an invoice is public. Dayo can copy that wallet onto an invoice of his own, with any amounts he likes.
+test("a viewer copied onto another invoice does not make it look shared by a partner", () => {
+  const real = { ...bill(1, ada, bayo), viewers: [book(ada, []).viewer(chidi.owner, 1)] };
+  const fake = { ...bill(2, dayo, bayo), viewers: real.viewers };
+  const b = book(chidi, [real, fake]);
+  assert.equal(b.invoice(real).sharedBy, ada.owner);
+  assert.equal(b.invoice(fake).sharedBy, undefined);
+  assert.equal(b.invoice(fake).key, undefined);
 });
 
 test("two partners keep their wallets until one of them asks for new ones", () => {
@@ -93,7 +103,10 @@ test("a group buy joined again uses the same wallet, unless the buyer asks for a
 // The supplier's name is public in a group buy. The same wallet on a private invoice would show who is on that one.
 // Two firms that do all three for the first time at the same moment know nothing of each other's choice yet.
 test("group buys and viewers get other wallets than private invoices, also when all happen at once", () => {
-  const picks = [ada, bayo].flatMap((f) => ["invoice", "pool", "view"].map((use) => book(f, []).pick([ada, bayo].find((x) => x !== f).owner, use).theirs));
+  const picks = [[ada, bayo], [bayo, ada]].flatMap(([me, partner]) => {
+    const b = book(me, []);
+    return [...["invoice", "pool"].map((line) => b.pick(partner.owner, line).theirs), b.viewer(partner.owner, 0)];
+  });
   assert.equal(new Set(picks).size, 6);
 });
 

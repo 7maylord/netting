@@ -73,4 +73,8 @@ export type Firm = { address: Address; name: string; trade?: string };
 
 export type PoolMeta = { poolId: number; supplier?: string; product: string; unit: string; note?: string };
 
+/** True while the chain holds a firm or a pool that has no name here, such as one that is newer than the page. */
+export const unnamed = (s: Pick<Snapshot, "accounts" | "pools">, firms: Record<string, Firm>, meta: Record<number, PoolMeta>) =>
+  s.accounts.some((a) => !firms[a.toLowerCase()]) || s.pools.some((p) => !meta[p.id]);
+
 export const EMPTY: Snapshot = { invoices: [], pools: [], cycles: [], accounts: [], now: 0 };

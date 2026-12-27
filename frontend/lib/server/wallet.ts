@@ -16,14 +16,24 @@ export function keyFrom(env: string) {
 export const walletFrom = (key: Hex) => createWalletClient({ account: privateKeyToAccount(key), chain: bscTestnet, transport: steady(serverEnv().rpc) });
 export type Wallet = ReturnType<typeof walletFrom>;
 
-let last: Promise<unknown> = Promise.resolve();
+/** Runs jobs one after another. One that fails does not stop the next. */
+export function queue() {
+  let last: Promise<unknown> = Promise.resolve();
+  return <T>(job: () => Promise<T>) => {
+    const mine = last.then(job);
+    last = mine.catch(() => {});
+    return mine;
+  };
+}
+
+const turn = queue();
 
 /**
  * Sends one transaction at a time and waits for its receipt. Another server can send from the same
  * wallet at that moment and take the nonce: then it tries again.
  */
 export async function inTurn(send: () => Promise<Hex>) {
-  const mine = last.then(async () => {
+  const hash = await turn(async () => {
     for (let left = 4; ; left--) {
       try {
         return await send();
@@ -33,8 +43,6 @@ export async function inTurn(send: () => Promise<Hex>) {
       }
     }
   });
-  last = mine.catch(() => {});
-  const hash = await mine;
   const receipt = await serverClient().waitForTransactionReceipt({ hash, pollingInterval: 500 });
   if (receipt.status !== "success") throw new Error(`Transaction reverted: ${hash}`);
   return receipt;

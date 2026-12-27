@@ -12,10 +12,10 @@
 import { encodeAbiParameters, getAbiItem, maxUint256, parseEventLogs, parseSignature, serializeSignature, type Abi, type Address, type Hex, type PrivateKeyAccount } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { groupBuyAbi, mintableErc20Abi, nettingAbi, tokenAbi, wrapperAbi } from "../abi";
-import { Book, type Seen } from "../book";
+import { Book, type Line, type Seen } from "../book";
 import { decryptMany, encrypt, explain, host, publicClient, publicDecrypt, read, walletClientFor, write, type Plain, type Signer } from "../chain";
 import { ADDR } from "../env";
-import { sealCode, type Keys, type Use } from "../keys";
+import { sealCode, type Keys } from "../keys";
 import { readEach, readNetting, type ChainAccount, type ChainCycle, type ChainInvoice } from "../reads";
 import { groupOf, MemberState, type Amounts, type Cycle, type Invoice, type InvoiceStatus, type Pool, type PoolState, type Snapshot, type Tier } from "../types";
 import type { Engine, Step, Terms } from "./types";
@@ -306,8 +306,8 @@ export class LiveEngine implements Engine {
 
   // ---------------------------------------------------------------- invoices
 
-  private pick(partner: Address, use: Use, fresh: boolean) {
-    const { key, theirs } = this.book.pick(partner, use, fresh);
+  private pick(partner: Address, line: Line, fresh: boolean) {
+    const { key, theirs } = this.book.pick(partner, line, fresh);
     return { signer: privateKeyToAccount(key), theirs };
   }
 
@@ -335,9 +335,9 @@ export class LiveEngine implements Engine {
     await this.send((await this.on(id)).signer, need().netting, nettingAbi, "close", [BigInt(id)], step);
   }
 
-  /** To a wallet nobody has seen: one that is also on an invoice would tie the two invoices together. */
+  /** To a wallet that is only for this invoice: one that is also on another would tie the two together. */
   async share(_me: Address, id: number, viewer: Address, step?: Step) {
-    await this.send((await this.on(id)).signer, need().netting, nettingAbi, "share", [BigInt(id), this.pick(viewer, "view", true).theirs], step);
+    await this.send((await this.on(id)).signer, need().netting, nettingAbi, "share", [BigInt(id), this.book.viewer(viewer, id)], step);
   }
 
   async pay(me: Address, id: number, amount: bigint, step?: Step) {

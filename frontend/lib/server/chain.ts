@@ -6,7 +6,10 @@ import { ADDR } from "../env";
 import { steady } from "../reads";
 import { serverEnv } from "./env";
 
-export const serverClient = () => createPublicClient({ chain: bscTestnet, transport: steady(serverEnv().rpc) });
+const connect = () => createPublicClient({ chain: bscTestnet, transport: steady(serverEnv().rpc) });
+let client: ReturnType<typeof connect> | undefined;
+/** One for all, so that every read knows the newest block that any of them saw. */
+export const serverClient = () => (client ??= connect());
 
 /** The firm's own wallet, for that wallet or for the app wallet that holds its account. Null without an account. */
 export async function firmOf(wallet: Address): Promise<Address | null> {

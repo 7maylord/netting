@@ -57,6 +57,26 @@ test("clears each loop once, and skips one that was cleared before", async () =>
   assert.equal(result.failed, 0);
 });
 
+// The search has a limit. In the same order each time, it would stop at the same place, and never see the rest.
+test("a firm that owes thousands of others still clears with each of them, in one round or another", async () => {
+  const many = Array.from({ length: 2000 }, (_, n) => ({ id: 100 + n, debtor: "b", creditor: `n${n}` }));
+  const edges = [{ id: 1, debtor: "a", creditor: "b" }, ...many, { id: 2, debtor: "b", creditor: "a" }];
+  let rounds = 0;
+  while (!(await round({ edges })).sent.length) assert.ok(++rounds < 40, "never found");
+});
+
+// Each loop costs gas and about two seconds, and the site has to answer within a minute.
+test("a round sends a few loops at most, and one party with many loops does not push out the others", async () => {
+  const many = Array.from({ length: 60 }, (_, n) => [{ id: 2 * n + 1, debtor: `a${n}`, creditor: `b${n}` }, { id: 2 * n + 2, debtor: `b${n}`, creditor: `a${n}` }]).flat();
+  const edges = [...many, { id: 901, debtor: "x", creditor: "y" }, { id: 902, debtor: "y", creditor: "z" }, { id: 903, debtor: "z", creditor: "x" }];
+  let rounds = 0;
+  for (let sent = []; !sent.some((ids) => ids.includes(901)); ) {
+    assert.ok(++rounds < 80, "never sent");
+    sent = (await round({ edges })).sent; // the others come with new loops each time
+    assert.equal(sent.length, 20);
+  }
+});
+
 // One firm can turn clearing off between the read and the send. The other firms must not wait for it.
 test("a loop that reverts does not stop the next one, and is counted as failed", async () => {
   const sent = [];
