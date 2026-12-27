@@ -37,6 +37,28 @@ export function stillCurrent(read: Record<number, Amounts>, invoices: Pick<Invoi
   return Object.fromEntries(Object.entries(read).filter(([id, a]) => (now.get(Number(id)) ?? a.handle) === a.handle));
 }
 
+/**
+ * Reads can overtake each other on the way. `ask` returns a check for when the answer is there: may it be shown?
+ * Not if it was read by another source than the one of now (each firm's keys have their own), and not after the
+ * answer to a later question.
+ */
+export function inOrder<S>() {
+  let source: S | null = null;
+  let asked = 0;
+  let shown = 0;
+  return {
+    from: (s: S) => void (source = s),
+    ask(s: S) {
+      const n = ++asked;
+      return () => {
+        if (s !== source || n < shown) return false;
+        shown = n;
+        return true;
+      };
+    },
+  };
+}
+
 export type Tier = { minQty: bigint; unitPrice: bigint };
 
 export type Pool = {

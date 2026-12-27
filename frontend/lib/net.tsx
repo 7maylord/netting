@@ -9,7 +9,7 @@ import type { Address } from "viem";
 import { ADDR, LIVE } from "./env";
 import { DEMO_FIRMS, DEMO_POOL_META, CHIDI } from "./engine/demo";
 import type { Engine, Step } from "./engine/types";
-import { EMPTY, stillCurrent, unnamed, type Amounts, type Firm, type PoolMeta, type Reading, type Snapshot } from "./types";
+import { EMPTY, inOrder, stillCurrent, unnamed, type Amounts, type Firm, type PoolMeta, type Reading, type Snapshot } from "./types";
 import { loadRate, useFx, type Fx } from "./fx";
 import { useWallet } from "./wallet";
 import { same, short } from "./format";
@@ -80,6 +80,7 @@ export function NetProvider({ children }: { children: ReactNode }) {
   const [snap, setSnap] = useState<Snapshot>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reads] = useState(() => inOrder<Engine>());
   const [amounts, setAmounts] = useState<Record<number, Amounts>>({});
   const [taken, setTaken] = useState<Record<number, bigint>>({});
   const [balance, setBalance] = useState<Reading | null>(null);
@@ -123,6 +124,7 @@ export function NetProvider({ children }: { children: ReactNode }) {
     (async () => {
       const e = LIVE ? new (await import("./engine/live")).LiveEngine(keys) : new (await import("./engine/sim")).SimEngine();
       if (off) return;
+      reads.from(e);
       setEngine(e);
       setSnap(EMPTY); // what the last engine read was for other keys
       setLoading(true);
@@ -131,15 +133,17 @@ export function NetProvider({ children }: { children: ReactNode }) {
     return () => {
       off = true;
     };
-  }, [keys]);
+  }, [keys, reads]);
 
   const shownBalance = useRef<Reading | null>(null);
   useEffect(() => void (shownBalance.current = balance), [balance]);
 
   const refresh = useCallback(async () => {
     if (!engine) return;
+    const current = reads.ask(engine);
     try {
       const s = await engine.snapshot(me);
+      if (!current()) return;
       setSnap(s);
       setAmounts((c) => stillCurrent(c, s.invoices));
       setLoadError(null);
@@ -148,11 +152,11 @@ export function NetProvider({ children }: { children: ReactNode }) {
         engine.revealBalance(me).then(setBalance, () => setBalance(null));
       }
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e));
+      if (current()) setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [engine, me]);
+  }, [engine, me, reads]);
 
   useEffect(() => {
     // the chain (or the demo store) is the external system; refresh sets state after an await

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 const { findLoops, pickRound } = await import("./graph.ts");
-const { stillCurrent, unnamed } = await import("./types.ts");
+const { inOrder, stillCurrent, unnamed } = await import("./types.ts");
 
 const owes = (id, debtor, creditor) => ({ id, debtor, creditor });
 const ids = (loops) => loops.map((l) => [...l.ids].sort((a, b) => a - b));
@@ -74,4 +74,36 @@ test("a firm or a pool that appears later needs a look at the names", () => {
   assert.equal(unnamed({ accounts: ["0xAda"], pools: [{ id: 1 }] }, firms, rice), false);
   assert.equal(unnamed({ accounts: ["0xAda"], pools: [{ id: 1 }, { id: 2 }] }, firms, rice), true);
   assert.equal(unnamed({ accounts: ["0xAda", "0xMusa"], pools: [{ id: 1 }] }, firms, rice), true);
+});
+
+// Opening the site reads the chain twice at almost the same moment: without the firm's keys, then with them.
+// When the first answer came last, the ledger of a firm with invoices said "No firm owes you yet".
+test("what was read with the keys of before is never shown, even when it comes last", () => {
+  const reads = inOrder();
+  reads.from("no keys");
+  const before = reads.ask("no keys");
+  reads.from("Ada's keys");
+  const now = reads.ask("Ada's keys");
+  assert.equal(now(), true);
+  assert.equal(before(), false);
+  // an action that began before the keys changed still reads with the old ones when it is done
+  assert.equal(reads.ask("no keys")(), false);
+});
+
+// The read of every 15 seconds can start just before a payment and answer just after it. The payment would seem undone.
+test("an answer is not shown after the answer to a later question", () => {
+  const reads = inOrder();
+  reads.from("Ada's keys");
+  const [early, late] = [reads.ask("Ada's keys"), reads.ask("Ada's keys")];
+  assert.equal(late(), true);
+  assert.equal(early(), false);
+  assert.equal(late(), true); // still the newest one
+});
+
+test("an answer is shown although a later question is on its way: a slow connection must not leave the page empty", () => {
+  const reads = inOrder();
+  reads.from("Ada's keys");
+  const [early, late] = [reads.ask("Ada's keys"), reads.ask("Ada's keys")];
+  assert.equal(early(), true);
+  assert.equal(late(), true);
 });
