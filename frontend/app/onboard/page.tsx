@@ -4,24 +4,22 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Address } from "viem";
 import { Bead } from "@/components/Bead";
+import ClearingSwitch, { ClearingTerms } from "@/components/ClearingSwitch";
 import { PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { DEMO_FIRMS } from "@/lib/engine/demo";
 import { short, sym, toUnits } from "@/lib/format";
-import { partnersOf } from "@/lib/graph";
 import { useNet } from "@/lib/net";
 import { useWallet } from "@/lib/wallet";
 
 export default function Onboard() {
-  const { live, me, setDemoMe, firms, saveFirm, snap, engine, run, refresh, balance, remember, nameOf } = useNet();
+  const { live, me, setDemoMe, stage, unlock, unlocking, unlockError, firms, saveFirm, engine, run, runThenRead, refresh, balance, remember, clearing, nameOf, snap, loadError } = useNet();
   const wallet = useWallet();
   const mine = me ? firms[me.toLowerCase()] : undefined;
   const [name, setName] = useState(mine?.name ?? "");
   const [trade, setTrade] = useState(mine?.trade ?? "");
   const [saved, setSaved] = useState<string | null>(null);
-  const myPeers = me ? (snap.trust[me.toLowerCase()] ?? []) : [];
-  const consent = myPeers.length > 0;
-  const partners = me ? partnersOf(me, snap.invoices) : [];
+  const ready = stage === "ready";
 
   // when the firm or its saved name changes, refill the form (during render, not in an effect)
   const formKey = `${me}|${mine?.name ?? ""}|${mine?.trade ?? ""}`;
@@ -33,14 +31,25 @@ export default function Onboard() {
     setSaved(null);
   }
 
-  const steps = [Boolean(me), Boolean(mine?.name), consent, balance !== null && balance > 0n];
+  const steps = [stage !== "out" && stage !== "locked", ready && Boolean(mine?.name), ready && clearing, balance !== null && balance > 0n];
   const done = steps.filter(Boolean).length;
+
+  const save = () =>
+    run(ready ? "Saving your firm name" : "Opening your account", async (s) => {
+      if (!ready) {
+        await engine!.openAccount(me!, s);
+        await refresh();
+      }
+      s("Saving your firm name");
+      const where = await saveFirm(name, trade);
+      setSaved(where === "server" ? "Saved for every firm to see." : "Saved in this browser.");
+    });
 
   return (
     <>
       <PageHead
         title="Set up your firm"
-        lede="Sign in, name your firm, choose whether your invoices can be cleared, and get test tokens to pay with."
+        lede="Sign in, open your account, choose whether loops can go through your invoices, and get test money to pay with."
         right={<span className="muted">{done} of 4 done</span>}
       />
       <div className="steps">
@@ -50,14 +59,27 @@ export default function Onboard() {
             <h3>{live ? "Sign in with Privy" : "Choose a demo firm"}</h3>
             {live ? (
               me ? (
-                <p className="muted small" style={{ margin: 0 }}>
-                  Signed in as <span className="mono">{short(me)}</span>
-                  {wallet.label ? ` (${wallet.label})` : ""}. Your wallet holds the key that decrypts your amounts.
-                </p>
+                <>
+                  <p className="muted small" style={{ margin: 0 }}>
+                    Signed in as <span className="mono">{short(me)}</span>
+                    {wallet.label ? ` (${wallet.label})` : ""}.{" "}
+                    {stage === "locked"
+                      ? "Now sign one message to unlock your account. It costs nothing. This browser makes your keys from it, and they never leave this tab."
+                      : "Your keys are in this browser tab. Netting uses another wallet with each firm you trade with, so nobody can tell from the chain who you trade with."}
+                  </p>
+                  {stage === "locked" && (
+                    <div className="row">
+                      <button className="btn red" onClick={() => void unlock()} disabled={unlocking}>
+                        {unlocking ? "Waiting for your wallet…" : "Unlock"}
+                      </button>
+                    </div>
+                  )}
+                  {(unlockError ?? loadError) && <p className="err">{unlockError ?? loadError}</p>}
+                </>
               ) : (
                 <>
                   <p className="muted small" style={{ margin: 0 }}>
-                    Email or an existing wallet. Privy makes a wallet for you if you have none. Netting runs on BSC testnet.
+                    Use your email or a wallet. If you have no wallet, one is made for you. Netting runs on BSC testnet and pays all network fees.
                   </p>
                   <div className="row">
                     <button className="btn red" onClick={() => void wallet.connect()} disabled={wallet.connecting || !wallet.ready}>
@@ -100,34 +122,24 @@ export default function Onboard() {
         <article className={`stepcard ${steps[1] ? "done" : ""}`}>
           <span className="knotnum">2</span>
           <div className="body">
-            <h3>Name your firm</h3>
+            <h3>{live && !ready ? "Open your account" : "Name your firm"}</h3>
             <p className="muted small" style={{ margin: 0 }}>
-              Other firms see this name next to your wallet. It is the only thing stored off chain{live ? " (in the Netting database, if it is set up; otherwise in this browser)" : ""}. No
-              amount is ever stored there.
+              {live && !ready && "Your wallet signs once more, to show that the account is yours. It moves no money. "}
+              Every firm on Netting can see your name and that you have an account. Nobody sees who you trade with, or any amount.
             </p>
             <div className="grid-2">
               <label className="field">
                 <span>Firm name</span>
-                <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Chidi Provisions" disabled={!me} />
+                <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Chidi Provisions" disabled={!steps[0]} />
               </label>
               <label className="field">
                 <span>Trade (optional)</span>
-                <input className="input" value={trade} maxLength={60} onChange={(e) => setTrade(e.target.value)} placeholder="Shop, Balogun market" disabled={!me} />
+                <input className="input" value={trade} maxLength={60} onChange={(e) => setTrade(e.target.value)} placeholder="Shop, Balogun market" disabled={!steps[0]} />
               </label>
             </div>
             <div className="row">
-              <button
-                className="btn"
-                disabled={!me || !name.trim()}
-                onClick={() =>
-                  run("Saving your firm name", async (s) => {
-                    s(live ? "Sign the message (no gas) so the server knows this wallet is yours" : "Saving");
-                    const where = await saveFirm(name, trade);
-                    setSaved(where === "server" ? "Saved for every firm to see." : "Saved in this browser.");
-                  })
-                }
-              >
-                Save name
+              <button className="btn" disabled={!steps[0] || !snap.now || !name.trim()} onClick={() => void save()}>
+                {ready ? "Save name" : "Open account"}
               </button>
               {saved && <span className="small muted">{saved}</span>}
             </div>
@@ -138,36 +150,8 @@ export default function Onboard() {
           <span className="knotnum">3</span>
           <div className="body">
             <h3>Decide on clearing</h3>
-            <p className="muted small" style={{ margin: 0 }}>
-              Each loop lowers what you owe and what you are owed by the same amount, so your net position never changes. Every firm in a loop learns
-              that amount, so a loop clears only if every firm in it has accepted every other. Turning clearing on accepts the firms you trade with;
-              accept others from the Clearing page when a loop needs them. You can turn it off at any time.
-            </p>
-            <button
-              className="switch"
-              role="switch"
-              aria-checked={consent}
-              disabled={!me || (!consent && partners.length === 0)}
-              onClick={() =>
-                me &&
-                engine &&
-                run(consent ? "Turning clearing off" : "Turning clearing on", async (s) => {
-                  await engine.setPeers(me, consent ? myPeers : partners, !consent, s);
-                  await refresh();
-                })
-              }
-            >
-              <span className="track">
-                <span className="knob" />
-              </span>
-              <span>
-                {consent
-                  ? `Clearing is on with ${myPeers.length} firm${myPeers.length > 1 ? "s" : ""}`
-                  : partners.length
-                    ? "Clearing is off"
-                    : "Clearing is off: no trading partners yet"}
-              </span>
-            </button>
+            <ClearingTerms />
+            <ClearingSwitch />
           </div>
         </article>
 
@@ -176,25 +160,27 @@ export default function Onboard() {
           <div className="body">
             <h3>Get test {sym}</h3>
             <p className="muted small" style={{ margin: 0 }}>
-              A confidential test token for BSC testnet. Your balance is encrypted: only you can read it.
+              It goes straight into your account. Your balance is encrypted: only you can read it.
             </p>
             <div className="row">
               <Sealed value={balance} size="mid" />
               <button
                 className="btn"
-                disabled={!me}
+                disabled={!ready}
                 onClick={() =>
                   me &&
                   engine &&
-                  run(`Minting 1,000,000 test ${sym}`, async (s) => {
-                    await engine.faucet(me, toUnits("1000000"), s); // cUSDCMock mints at most 1,000,000 a call
-                    remember({ balance: await engine.revealBalance(me, s) });
-                  })
+                  runThenRead(
+                    `Getting 1,000,000 test ${sym}`,
+                    (s) => engine.faucet(me, toUnits("1000000"), s), // cUSDCMock mints at most 1,000,000 a call
+                    "Done. Reading your new balance",
+                    async (s) => remember({ balance: await engine.revealBalance(me, s) }),
+                  )
                 }
               >
-                Mint 1m {sym}
+                Get 1m test {sym}
               </button>
-              {balance === null && me && (
+              {balance === null && ready && me && (
                 <button className="linkish" onClick={() => engine && run("Decrypting your balance", async (s) => remember({ balance: await engine.revealBalance(me, s) }))}>
                   Show balance
                 </button>
@@ -203,7 +189,7 @@ export default function Onboard() {
           </div>
         </article>
       </div>
-      {me && (
+      {me && ready && (
         <div className="row" style={{ marginTop: 28 }}>
           <Link className="btn red" href="/ledger">
             Open {nameOf(me)}&apos;s ledger

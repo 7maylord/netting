@@ -1,69 +1,48 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { isAddress, type Address } from "viem";
+import type { Address } from "viem";
+import { same } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { Bead } from "./Bead";
 
-/** Choose a counterparty: firms in the directory as beads, or paste any address. */
+const SHOWN = 12;
+
+/** Choose a firm. Only firms with an account can be billed or shown an invoice, because their wallets come from its key. */
 export default function FirmPicker({ value, onChange, exclude = [], label }: { value: Address | null; onChange: (a: Address | null) => void; exclude?: string[]; label: string }) {
-  const { firms, snap, me } = useNet();
-  const [custom, setCustom] = useState("");
-  const list = useMemo(() => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    const add = (a: string) => {
-      const k = a.toLowerCase();
-      if (seen.has(k) || k === me?.toLowerCase() || exclude.some((x) => x.toLowerCase() === k)) return;
-      seen.add(k);
-      out.push(k);
-    };
-    Object.keys(firms).forEach(add);
-    snap.invoices.forEach((i) => (add(i.creditor), add(i.debtor)));
-    return out;
-  }, [firms, snap.invoices, me, exclude]);
+  const { snap, me, nameOf } = useNet();
+  const [search, setSearch] = useState("");
+  const firms = useMemo(() => {
+    const partners = new Set(snap.invoices.flatMap((i) => (i.mine ? [i.creditor.toLowerCase(), i.debtor.toLowerCase()] : [])));
+    const rank = (a: string) => (partners.has(a.toLowerCase()) ? 0 : 1); // firms I trade with come first
+    return snap.accounts
+      .filter((a) => !same(a, me ?? "") && !exclude.some((x) => same(a, x)))
+      .sort((a, b) => rank(a) - rank(b) || nameOf(a).localeCompare(nameOf(b)));
+  }, [snap.accounts, snap.invoices, me, exclude, nameOf]);
+  const q = search.trim().toLowerCase();
+  const found = firms.filter((a) => nameOf(a).toLowerCase().includes(q) || a.toLowerCase().includes(q));
 
   return (
     <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend className="hint" style={{ marginBottom: 8 }}>
         {label}
       </legend>
-      <div className="members" role="radiogroup">
-        {list.map((a) => {
-          const on = value?.toLowerCase() === a;
+      {firms.length > 6 && (
+        <input className="input" type="search" placeholder="Search by name or wallet address" value={search} spellCheck={false} onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 10 }} aria-label="Search firms" />
+      )}
+      <div className="members" role="radiogroup" aria-label={label}>
+        {found.slice(0, SHOWN).map((a) => {
+          const on = same(a, value ?? "");
           return (
-            <button
-              key={a}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              className="member"
-              style={on ? { background: "var(--cotton)", color: "var(--ink)" } : undefined}
-              onClick={() => {
-                setCustom("");
-                onChange(a as Address);
-              }}
-            >
+            <button key={a} type="button" role="radio" aria-checked={on} className="member" style={on ? { background: "var(--cotton)", color: "var(--ink)" } : undefined} onClick={() => onChange(on ? null : a)}>
               <Bead address={a} size="s" />
-              {firms[a]?.name ?? `${a.slice(0, 6)}…${a.slice(-4)}`}
+              {nameOf(a)}
             </button>
           );
         })}
       </div>
-      <input
-        className="input"
-        placeholder="Or paste a wallet address (0x…)"
-        value={custom}
-        spellCheck={false}
-        onChange={(e) => {
-          const v = e.target.value.trim();
-          setCustom(v);
-          onChange(isAddress(v, { strict: false }) ? (v.toLowerCase() as Address) : null);
-        }}
-        style={{ marginTop: 10 }}
-        aria-label="Counterparty wallet address"
-      />
-      {custom && !isAddress(custom, { strict: false }) && <span className="err">That is not a wallet address.</span>}
+      {found.length === 0 && <span className="small muted">{firms.length ? "No firm with an account matches that." : "No other firm has an account yet. Ask yours to open one."}</span>}
+      {found.length > SHOWN && <span className="small muted">{found.length - SHOWN} more. Search to find them.</span>}
     </fieldset>
   );
 }

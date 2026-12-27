@@ -325,6 +325,11 @@ h3 {
 .btn:disabled {
   opacity: 0.45;
 }
+/* one action at a time: the message at the bottom shows the one that runs */
+body:has(.shuttle.run) main button:is(.btn, .linkish) {
+  opacity: 0.45;
+  pointer-events: none;
+}
 .btn.red {
   --bg: var(--madder);
   --fg: var(--cotton);
@@ -1126,14 +1131,6 @@ textarea.input {
   aspect-ratio: 1 / 1;
   overflow: visible;
 }
-@media (max-width: 700px) {
-  .graph .n text {
-    font-size: 21px;
-  }
-  .graph .n text.c {
-    font-size: 15px;
-  }
-}
 .graph .e {
   fill: none;
   stroke: rgba(239, 232, 218, 0.34);
@@ -1145,10 +1142,6 @@ textarea.input {
 }
 .graph .e.no {
   stroke-dasharray: 4 6;
-}
-.graph .e.sel {
-  stroke: var(--kola);
-  stroke-width: 3.4;
 }
 .graph .e.zap {
   animation: zap 0.6s var(--ease) forwards;
@@ -1168,10 +1161,14 @@ textarea.input {
   stroke: var(--indigo-900);
   stroke-width: 4;
 }
-.graph .n circle.ring {
+.graph .other {
+  fill: rgba(239, 232, 218, 0.26);
+  stroke: none;
+}
+.graph .other path {
   fill: none;
-  stroke-dasharray: 2 4;
-  stroke-width: 1.5;
+  stroke: rgba(239, 232, 218, 0.26);
+  stroke-width: 1.4;
 }
 .graph .n text {
   fill: var(--cotton);
@@ -1190,6 +1187,14 @@ textarea.input {
 }
 .graph .n.me circle.core {
   stroke: var(--cotton);
+}
+@media (max-width: 700px) {
+  .graph .n text {
+    font-size: 21px;
+  }
+  .graph .n text.c {
+    font-size: 15px;
+  }
 }
 .graph .legend {
   position: relative;
@@ -1211,6 +1216,12 @@ textarea.input {
 .graph .legend i.no {
   border-top: 2px dashed rgba(239, 232, 218, 0.3);
 }
+.graph .legend i.done {
+  border-top-color: var(--moss);
+}
+.graph .legend i.other {
+  border-top-color: rgba(239, 232, 218, 0.26);
+}
 
 .loops {
   display: grid;
@@ -1230,17 +1241,6 @@ textarea.input {
 .loop[aria-pressed="true"] {
   border-color: var(--kola);
   background: rgba(224, 163, 59, 0.08);
-}
-.loop .chain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.84rem;
-}
-.loop .chain .arrow {
-  color: var(--madder);
-  font-family: var(--font-mono);
 }
 
 .switch {

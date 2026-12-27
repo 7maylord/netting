@@ -13,7 +13,8 @@ const SEATS = [
 ] as const;
 type Seat = (typeof SEATS)[number]["key"];
 
-const ROWS: { what: string; value: bigint | string; who: Seat[] | "all" | "none"; note: string; fmt?: (v: bigint) => string }[] = [
+const WALLETS = "0x5e…a1 → 0x2b…07";
+const ROWS: { what: string; value: bigint | string | Record<Seat, string>; who: Seat[] | "all" | "none"; note: string; fmt?: (v: bigint) => string }[] = [
   { what: "Chidi's invoice to Ada", value: 4_000_000n * M, who: ["chidi", "ada"], note: "Only the two firms on the invoice." },
   {
     what: "Chidi's order in the rice pool",
@@ -24,8 +25,13 @@ const ROWS: { what: string; value: bigint | string; who: Seat[] | "all" | "none"
   },
   { what: "Pool total", value: 1050n, who: "none", note: "Nobody. Not even Ada.", fmt: (v) => `${v} bags` },
   { what: "Tier reached", value: "1,000-bag price", who: "all", note: "Made public when the pool closes." },
-  { what: "Who owes whom", value: "Chidi → Ada", who: "all", note: "Public, so anyone can find loops." },
-  { what: "Chidi's payment to Ada", value: 1_500_000n * M, who: ["chidi", "ada"], note: "The chain shows a payment, not its size." },
+  {
+    what: "Who owes whom",
+    value: { chidi: "Chidi → Ada", ada: "Chidi → Ada", musa: "Chidi → Ada", stranger: WALLETS, bot: "Code 71 → code 35" },
+    who: "all",
+    note: "Musa can work it out, as the third firm in their loop. Everyone else sees two wallets, and the bot two code numbers.",
+  },
+  { what: "Chidi's payment to Ada", value: 1_500_000n * M, who: ["chidi", "ada"], note: "Everyone else sees that an invoice was paid, not by whom or how much." },
 ];
 
 /** Choose a seat; each row is either readable from that seat or stays dyed over. */
@@ -50,10 +56,10 @@ export default function Veil() {
                 <div className="note">{r.note}</div>
               </div>
               <div>
-                {typeof r.value === "string" ? (
-                  <span className="mono">{r.value}</span>
-                ) : (
+                {typeof r.value === "bigint" ? (
                   <Sealed value={can ? r.value : null} format={r.fmt} label={r.who === "none" ? "nobody" : "encrypted"} />
+                ) : (
+                  <span className="mono">{typeof r.value === "string" ? r.value : r.value[seat]}</span>
                 )}
               </div>
             </div>

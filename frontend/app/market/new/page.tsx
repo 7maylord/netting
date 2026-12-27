@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { NeedMe, PageHead } from "@/components/Page";
+import { Choice, NeedMe, PageHead } from "@/components/Page";
 import { money, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
 
 type Row = { qty: string; price: string };
 
 export default function NewPool() {
-  const { me, engine, run, refresh, savePoolMeta, snap } = useNet();
+  const { me, engine, run, refresh, savePoolMeta, snap, clearing } = useNet();
   const router = useRouter();
   const [product, setProduct] = useState("");
   const [unit, setUnit] = useState("bag");
@@ -20,6 +20,7 @@ export default function NewPool() {
   ]);
   const [days, setDays] = useState("3");
   const [credit, setCredit] = useState("30");
+  const [clears, setClears] = useState<boolean | null>(null); // null: as the firm chose for all its invoices
   const [busy, setBusy] = useState(false);
 
   const parsed = rows.map((r) => {
@@ -48,7 +49,7 @@ export default function NewPool() {
     if (problems.length || !me || !engine) return;
     setBusy(true);
     const deadline = (snap.now || Math.floor(Date.now() / 1000)) + Math.round(d * 86400);
-    const id = await run("Opening the pool", (step) => engine.openPool(me, parsed as { minQty: bigint; unitPrice: bigint }[], deadline, c, step));
+    const id = await run("Opening the pool", (step) => engine.openPool(me, parsed as { minQty: bigint; unitPrice: bigint }[], deadline, c, clears ?? clearing, step));
     setBusy(false);
     if (id) {
       await savePoolMeta({ poolId: id, product: product.trim(), unit: unit.trim() || "unit", note: note.trim() || undefined });
@@ -61,7 +62,7 @@ export default function NewPool() {
     <>
       <PageHead
         title="Open a pool"
-        lede="Set up to three public price tiers. Shops join with private order sizes. You see each order only if the pool reaches a tier."
+        lede="Set up to three public price tiers. Shops join with private order sizes. Only you can see who they are, and you see each order only if the pool reaches a tier."
       />
       <NeedMe why="open a pool">
         <div className="grid-2" style={{ alignItems: "start" }}>
@@ -125,6 +126,9 @@ export default function NewPool() {
                 <input className="input" inputMode="numeric" value={credit} onChange={(e) => setCredit(e.target.value)} />
               </label>
             </div>
+            <Choice on={clears ?? clearing} set={setClears} title="Let loops go through its invoices">
+              What your buyers owe you can then be cleared against what you owe.
+            </Choice>
             {problems.length > 0 && <p className="err">{problems[0]}</p>}
             <button className="btn red" style={{ justifySelf: "start" }} onClick={open} disabled={busy || problems.length > 0}>
               {busy ? "Opening…" : "Open the pool"}

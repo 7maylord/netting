@@ -46,6 +46,14 @@ const Ctx = createContext<WalletCtx>({
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** Sign-out: nothing of the firm stays in this browser tab or in the server session. */
+async function forget() {
+  const [{ setActiveProvider }, { lock }] = await Promise.all([import("./chain"), import("./unlock")]);
+  setActiveProvider(null);
+  lock();
+  await fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+}
+
 // ---------------------------------------------------------------- Privy
 
 function PrivyBridge({ children }: { children: ReactNode }) {
@@ -137,8 +145,7 @@ function PrivyBridge({ children }: { children: ReactNode }) {
   }, [account, authenticated, login, logout, settle]);
 
   const disconnect = useCallback(async () => {
-    const { setActiveProvider } = await import("./chain");
-    setActiveProvider(null);
+    await forget();
     setAccount(null);
     await logout();
   }, [logout]);
@@ -178,8 +185,7 @@ function InjectedWallet({ children }: { children: ReactNode }) {
   }, []);
 
   const disconnect = useCallback(async () => {
-    const { setActiveProvider } = await import("./chain");
-    setActiveProvider(null);
+    await forget();
     setAccount(null);
   }, []);
 
@@ -211,7 +217,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         loginMethods: ["email", "wallet"],
         defaultChain: bscTestnet,
         supportedChains: [bscTestnet],
-        embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } },
+        // The wallet that Privy makes signs without a window: people who sign in by email never see one.
+        embeddedWallets: { showWalletUIs: false, ethereum: { createOnLogin: "users-without-wallets" } },
       }}
     >
       <PrivyBridge>{children}</PrivyBridge>

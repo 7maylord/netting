@@ -19,14 +19,14 @@ const STEPS = [
     art: "loop",
     href: "/concord",
     title: "Clear what cancels out",
-    text: "Anyone can find loops in the public list of who owes whom. The contract takes the smallest amount in a loop off every invoice in it. No money moves.",
-    go: "See loops to clear",
+    text: "When debts go round in a loop, the smallest amount comes off every invoice in it. No money moves. A bot finds the loops by code numbers, not by names or amounts.",
+    go: "See your loops",
   },
   {
     art: "pay",
     href: "/settle",
     title: "Pay what is left",
-    text: "Pay the rest of an invoice in a confidential stablecoin. The chain shows that a payment happened, not how much it was.",
+    text: "Pay the rest of an invoice from a private account. The chain shows that an invoice was paid, not by whom or how much.",
     go: "Pay an invoice",
   },
 ] as const;
@@ -42,7 +42,7 @@ export default function Home() {
           <h1>Clear invoices that cancel out, without showing <span className="dyed">your books</span></h1>
           <p className="lede">
             Netting is private trade financing for small firms. Buy stock together on supplier credit, clear debts that go in a circle, and pay what is
-            left. Amounts stay encrypted, and only the two firms on an invoice can read them.
+            left. Only the two firms on an invoice can see whose it is and read the amount.
           </p>
           <div className="row">
             {live && !me ? (
@@ -79,7 +79,7 @@ export default function Home() {
             homomorphic encryption from Zama.
           </p>
           <p className="muted" style={{ margin: 0, maxWidth: "60ch" }}>
-            The list of who owes whom is public, so anyone can find loops and no operator has to be trusted.
+            Who owes whom is hidden too. Everyone else sees an invoice between two wallets, and nothing on the chain says whose they are.
           </p>
           <Link className="linkish" href="/privacy">
             Read the full privacy table

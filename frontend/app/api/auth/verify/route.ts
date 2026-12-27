@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { verifyMessage, type Hex } from "viem";
+import { ADDR } from "@/lib/env";
+import { firmOf } from "@/lib/server/chain";
 import { hasDb } from "@/lib/server/env";
-import { serverClient } from "@/lib/server/chain";
 import { signInMessage, startSession, takeNonce } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
@@ -22,11 +23,11 @@ export async function POST(req: Request) {
   if (!nonce || !(age >= 0 && age < 5 * 60_000) || message !== signInMessage(address, nonce, issued)) {
     return NextResponse.json({ error: "The sign-in message expired. Try again." }, { status: 401 });
   }
-  // Plain wallets are checked locally; embedded or smart wallets (ERC-1271 / 6492) through the chain.
-  const args = { address: address as Hex, message, signature: signature as Hex };
-  let ok = await verifyMessage(args).catch(() => false);
-  if (!ok) ok = await serverClient().verifyMessage(args).catch(() => false);
+  const ok = await verifyMessage({ address: address as Hex, message, signature: signature as Hex }).catch(() => false);
   if (!ok) return NextResponse.json({ error: "The signature does not match the address." }, { status: 401 });
-  await startSession(address);
-  return NextResponse.json({ address: address.toLowerCase() });
+  // The app wallet signs, so the firm's own wallet does not have to. The chain says whose it is.
+  const firm = ADDR.netting ? await firmOf(address as Hex) : null;
+  if (!firm) return NextResponse.json({ error: "Open your account first." }, { status: 403 });
+  await startSession(firm);
+  return NextResponse.json({ address: firm.toLowerCase() });
 }

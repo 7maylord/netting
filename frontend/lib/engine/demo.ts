@@ -7,7 +7,7 @@ export const DEMO_FIRMS: (Firm & { tone: string; initials: string; blurb: string
   { address: "0xc41d000000000000000000000000000000000002", name: "Chidi Provisions", trade: "Shop, Balogun market", tone: "#D2452E", initials: "CH", blurb: "Runs a provisions shop. Buys from Ada, sells food to Musa's drivers." },
   { address: "0x3a5a000000000000000000000000000000000003", name: "Musa Haulage", trade: "Trucking", tone: "#7FA7D9", initials: "MU", blurb: "Trucks goods across Lagos. Delivers Ada's rice." },
   { address: "0x6021000000000000000000000000000000000004", name: "Ngozi Mart", trade: "Supermarket, Surulere", tone: "#6FA37A", initials: "NG", blurb: "A small supermarket. Pools rice orders with other shops." },
-  { address: "0xba10000000000000000000000000000000000005", name: "Bayo Foods", trade: "Caterer", tone: "#C78CC4", initials: "BA", blurb: "Caters events. Has not turned on clearing yet." },
+  { address: "0xba10000000000000000000000000000000000005", name: "Bayo Foods", trade: "Caterer", tone: "#C78CC4", initials: "BA", blurb: "Caters events. Keeps clearing off for now." },
 ];
 
 export const DEMO_POOL_META: PoolMeta[] = [

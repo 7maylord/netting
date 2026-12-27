@@ -6,13 +6,17 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Address } from "viem";
-import { LIVE } from "./env";
+import { ADDR, LIVE } from "./env";
 import { DEMO_FIRMS, DEMO_POOL_META, CHIDI } from "./engine/demo";
 import type { Engine, Step } from "./engine/types";
 import { EMPTY, stillCurrent, type Amounts, type Firm, type PoolMeta, type Reading, type Snapshot } from "./types";
 import { loadRate, useFx, type Fx } from "./fx";
 import { useWallet } from "./wallet";
-import { short } from "./format";
+import { same, short } from "./format";
+import type { Keys } from "./keys";
+
+/** How far this firm is: signed out, signed in but its keys are locked, without an account, or ready to trade. */
+export type Stage = "out" | "locked" | "new" | "ready";
 
 export type Activity = { id: number; label: string; step: string; state: "run" | "ok" | "err"; error?: string };
 
@@ -21,16 +25,24 @@ type NetCtx = {
   engine: Engine | null;
   me: Address | null;
   setDemoMe: (a: Address) => void;
+  stage: Stage;
+  unlock: () => Promise<void>;
+  unlocking: boolean;
+  unlockError: string | null;
   snap: Snapshot;
   loading: boolean;
   loadError: string | null;
   refresh: () => Promise<void>;
-  // decrypted this session, for `me` only; an amount, total or balance that changed on chain is dropped
+  // decrypted this session, for `me` only; an amount that changed on chain is dropped
   amounts: Record<number, Amounts>;
-  cleared: bigint | null;
+  taken: Record<number, bigint>; // what each loop took off my invoices
   balance: bigint | null;
   orders: Record<string, bigint>; // `${poolId}:${member}`
-  remember: (patch: Partial<{ amounts: Record<number, Amounts>; cleared: Reading; balance: Reading; orders: Record<string, bigint> }>) => void;
+  remember: (patch: Partial<{ amounts: Record<number, Amounts>; taken: Record<number, bigint>; balance: Reading; orders: Record<string, bigint> }>) => void;
+  // clearing
+  clearing: boolean; // may loops go through my next invoice?
+  setClearing: (on: boolean) => void;
+  checkLoops: () => Promise<void>; // in the background, after an invoice became active
   // directory
   firms: Record<string, Firm>;
   nameOf: (a?: string) => string;
@@ -41,13 +53,16 @@ type NetCtx = {
   activity: Activity | null;
   fx: Fx; // shown currency and USDC/NGN rate; amounts re-render when it changes
   run: <T>(label: string, fn: (step: Step) => Promise<T>) => Promise<T | undefined>;
+  /** An action, then the amounts it changed. Two runs: if only the reading fails, nobody should think that the money did not move, and pay twice. */
+  runThenRead: (label: string, act: (step: Step) => Promise<void>, done: string, read: (step: Step) => Promise<void>) => Promise<void>;
 };
 
 const Ctx = createContext<NetCtx | null>(null);
 
 const ME_KEY = "netting.demo.me";
 const FIRMS_KEY = "netting.firms.local";
-const META_KEY = "netting.poolmeta.local";
+const META_KEY = `netting.poolmeta.${ADDR.groupBuy ?? "local"}`; // a new contract counts its pools from 1 again
+const CLEARING_KEY = "netting.clearing";
 
 const readLocal = <T,>(k: string, d: T): T => {
   if (typeof window === "undefined") return d;
@@ -66,7 +81,7 @@ export function NetProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [amounts, setAmounts] = useState<Record<number, Amounts>>({});
-  const [cleared, setCleared] = useState<Reading | null>(null);
+  const [taken, setTaken] = useState<Record<number, bigint>>({});
   const [balance, setBalance] = useState<Reading | null>(null);
   const [orders, setOrders] = useState<Record<string, bigint>>({});
   const [firms, setFirms] = useState<Record<string, Firm>>({});
@@ -78,19 +93,48 @@ export function NetProvider({ children }: { children: ReactNode }) {
 
   const me: Address | null = LIVE ? wallet.account : demoMe;
 
-  // engine: loaded lazily so Demo mode never pulls in the chain code
+  // live only: the firm's keys, from one signature. Asked for right after sign-in.
+  const [held, setHeld] = useState<{ of: Address; keys: Keys } | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const keys = held && held.of === me ? held.keys : null;
+  const unlock = useCallback(async () => {
+    const of = wallet.account;
+    if (!LIVE || !of) return;
+    setUnlocking(true);
+    setUnlockError(null);
+    try {
+      setHeld({ of, keys: await (await import("./unlock")).unlock(of) });
+    } catch (e) {
+      setUnlockError(e instanceof Error ? ((e as { shortMessage?: string }).shortMessage ?? e.message) : String(e));
+    } finally {
+      setUnlocking(false);
+    }
+  }, [wallet.account]);
+  useEffect(() => {
+    // the wallet is the external system; state is set when it answers
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void unlock();
+  }, [unlock]);
+
+  // engine: loaded lazily so Demo mode never pulls in the chain code. Live: a new one for each firm's keys.
   useEffect(() => {
     let off = false;
     (async () => {
-      const e = LIVE ? new (await import("./engine/live")).LiveEngine() : new (await import("./engine/sim")).SimEngine();
+      const e = LIVE ? new (await import("./engine/live")).LiveEngine(keys) : new (await import("./engine/sim")).SimEngine();
       if (off) return;
       setEngine(e);
+      setSnap(EMPTY); // what the last engine read was for other keys
+      setLoading(true);
       if (!LIVE) setDemoMeState(readLocal<Address>(ME_KEY, CHIDI));
     })();
     return () => {
       off = true;
     };
-  }, []);
+  }, [keys]);
+
+  const shownBalance = useRef<Reading | null>(null);
+  useEffect(() => void (shownBalance.current = balance), [balance]);
 
   const refresh = useCallback(async () => {
     if (!engine) return;
@@ -98,9 +142,11 @@ export function NetProvider({ children }: { children: ReactNode }) {
       const s = await engine.snapshot(me);
       setSnap(s);
       setAmounts((c) => stillCurrent(c, s.invoices));
-      setCleared((c) => (c && c.handle === s.mine?.cleared ? c : null));
-      setBalance((c) => (c && c.handle === s.mine?.balance ? c : null));
       setLoadError(null);
+      // Any payment in the group gives every balance a new ciphertext, so a shown balance is read again.
+      if (me && shownBalance.current && shownBalance.current.handle !== s.balance) {
+        engine.revealBalance(me).then(setBalance, () => setBalance(null));
+      }
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -122,7 +168,7 @@ export function NetProvider({ children }: { children: ReactNode }) {
   if (seenMe !== me) {
     setSeenMe(me);
     setAmounts({});
-    setCleared(null);
+    setTaken({});
     setBalance(null);
     setOrders({});
   }
@@ -153,17 +199,23 @@ export function NetProvider({ children }: { children: ReactNode }) {
 
   const nameOf = useCallback((a?: string) => (a ? firms[a.toLowerCase()]?.name ?? short(a) : ""), [firms]);
 
-  const signIn = useCallback(async (account: Address) => {
-    const n = await fetch(`/api/auth/nonce?address=${account}`);
-    if (n.status === 503) return false;
-    if (!n.ok) throw new Error("Could not start the sign-in.");
-    const { message } = (await n.json()) as { message: string };
-    const { walletClientFor } = await import("./chain");
-    const signature = await walletClientFor(account).signMessage({ account, message });
-    const v = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: account, message, signature }) });
-    if (!v.ok) throw new Error(((await v.json().catch(() => ({}))) as { error?: string }).error ?? "Sign-in failed.");
-    return true;
-  }, []);
+  // The app wallet signs in to the server, without a window. The server looks up on chain whose it is.
+  const signIn = useCallback(async () => {
+    if (!keys) return false;
+    const { privateKeyToAccount } = await import("viem/accounts");
+    for (let left = 4; ; left--) {
+      const n = await fetch(`/api/auth/nonce?address=${keys.address}`);
+      if (n.status === 503) return false;
+      if (!n.ok) throw new Error("Could not start the sign-in.");
+      const { message } = (await n.json()) as { message: string };
+      const signature = await privateKeyToAccount(keys.privateKey).signMessage({ message });
+      const v = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: keys.address, message, signature }) });
+      if (v.ok) return true;
+      // 403: no account. Right after opening one, the server's node may not have that block yet.
+      if (v.status !== 403 || !left) throw new Error(((await v.json().catch(() => ({}))) as { error?: string }).error ?? "Sign-in failed.");
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }, [keys]);
 
   const postAuthed = useCallback(
     async (url: string, body: unknown) => {
@@ -171,11 +223,11 @@ export function NetProvider({ children }: { children: ReactNode }) {
       const send = () => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       // The server writes for the session's wallet, so a session left by another wallet must be replaced first.
       const s = (await fetch("/api/auth/session").then((x) => x.json()).catch(() => null)) as { address?: string | null } | null;
-      if (s?.address && s.address.toLowerCase() !== me.toLowerCase() && !(await signIn(me))) return false;
+      if (s?.address && s.address.toLowerCase() !== me.toLowerCase() && !(await signIn())) return false;
       let r = await send();
       if (r.status === 503) return false;
       if (r.status === 401) {
-        if (!(await signIn(me))) return false;
+        if (!(await signIn())) return false;
         r = await send();
       }
       if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "The server refused.");
@@ -211,12 +263,15 @@ export function NetProvider({ children }: { children: ReactNode }) {
 
   const remember: NetCtx["remember"] = useCallback((p) => {
     if (p.amounts) setAmounts((c) => ({ ...c, ...p.amounts }));
-    if (p.cleared !== undefined) setCleared(p.cleared);
+    if (p.taken) setTaken((c) => ({ ...c, ...p.taken }));
     if (p.balance !== undefined) setBalance(p.balance);
     if (p.orders) setOrders((c) => ({ ...c, ...p.orders }));
   }, []);
 
+  const running = useRef(false);
   const run = useCallback(async <T,>(label: string, fn: (step: Step) => Promise<T>) => {
+    if (running.current) return undefined; // a double click must not bill twice, and one wallet cannot send two things at once
+    running.current = true;
     const id = ++seq.current;
     setActivity({ id, label, step: "Starting", state: "run" });
     try {
@@ -229,8 +284,46 @@ export function NetProvider({ children }: { children: ReactNode }) {
       setActivity((a) => (a && a.id === id ? { ...a, state: "err", error: msg } : a));
       setTimeout(() => setActivity((a) => (a && a.id === id ? null : a)), 7000);
       return undefined;
+    } finally {
+      running.current = false;
     }
   }, []);
+  const runThenRead: NetCtx["runThenRead"] = useCallback(
+    async (label, act, done, read) => {
+      if (!(await run(label, (step) => act(step).then(() => true)))) return;
+      await run(done, read);
+      await refresh();
+    },
+    [run, refresh],
+  );
+
+  // clearing: what the firm last chose, else what it chose on the invoices it has
+  const [choices, setChoices] = useState<Record<string, boolean>>({});
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage is read after mount, like the directory
+  useEffect(() => setChoices(readLocal(CLEARING_KEY, {})), []);
+  const clearing = (me && choices[me.toLowerCase()]) ?? snap.invoices.some((i) => i.mine && i.clears[i.mine]);
+  const setClearing = useCallback(
+    (on: boolean) => {
+      if (!me) return;
+      const next = { ...readLocal<Record<string, boolean>>(CLEARING_KEY, {}), [me.toLowerCase()]: on };
+      window.localStorage.setItem(CLEARING_KEY, JSON.stringify(next));
+      setChoices(next);
+    },
+    [me],
+  );
+  const checkLoops = useCallback(async () => {
+    // Nobody waits for this. The bot also runs on a timer, so a failure here only means later.
+    const n = await engine?.checkLoops().catch(() => 0);
+    if (n) await refresh();
+  }, [engine, refresh]);
+
+  const stage: Stage = !me ? "out" : LIVE && !keys ? "locked" : snap.accounts.some((a) => same(a, me)) ? "ready" : "new";
+
+  // A name saved by a pool's supplier on an earlier contract must not show on a new pool with the same number.
+  const shownMeta = useMemo(
+    () => Object.fromEntries(Object.entries(poolMeta).filter(([id, m]) => !m.supplier || same(m.supplier, snap.pools.find((p) => p.id === Number(id))?.supplier))),
+    [poolMeta, snap.pools],
+  );
 
   const setDemoMe = useCallback((a: Address) => {
     setDemoMeState(a);
@@ -243,25 +336,33 @@ export function NetProvider({ children }: { children: ReactNode }) {
       engine,
       me,
       setDemoMe,
+      stage,
+      unlock,
+      unlocking,
+      unlockError,
       snap,
       loading,
       loadError,
       refresh,
       amounts,
-      cleared: cleared && cleared.value,
+      taken,
       balance: balance && balance.value,
       orders,
       remember,
+      clearing,
+      setClearing,
+      checkLoops,
       firms,
       nameOf,
       saveFirm,
-      poolMeta,
+      poolMeta: shownMeta,
       savePoolMeta,
       activity,
       fx,
       run,
+      runThenRead,
     }),
-    [engine, me, setDemoMe, snap, loading, loadError, refresh, amounts, cleared, balance, orders, remember, firms, nameOf, saveFirm, poolMeta, savePoolMeta, activity, fx, run],
+    [engine, me, setDemoMe, stage, unlock, unlocking, unlockError, snap, loading, loadError, refresh, amounts, taken, balance, orders, remember, clearing, setClearing, checkLoops, firms, nameOf, saveFirm, shownMeta, savePoolMeta, activity, fx, run, runThenRead],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

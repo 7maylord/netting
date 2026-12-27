@@ -3,19 +3,21 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { isAddress, type Address } from "viem";
+import type { Address } from "viem";
 import { Who } from "@/components/Bead";
-import { NeedMe, PageHead } from "@/components/Page";
+import FirmPicker from "@/components/FirmPicker";
+import { Choice, NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
-import { dateOf, relDays, same, short } from "@/lib/format";
+import { dateOf, relDays, short } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { InvoiceStatus, STATUS_NAME } from "@/lib/types";
 
 export default function InvoicePage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const { me, snap, amounts, engine, run, remember, refresh, nameOf } = useNet();
-  const [viewer, setViewer] = useState("");
+  const { me, snap, amounts, engine, run, remember, refresh, nameOf, clearing, checkLoops } = useNet();
+  const [viewer, setViewer] = useState<Address | null>(null);
+  const [clears, setClears] = useState<boolean | null>(null); // null: as the firm chose for all its invoices
   const inv = snap.invoices.find((i) => i.id === id);
   const a = amounts[id];
 
@@ -32,10 +34,11 @@ export default function InvoicePage() {
     );
   }
 
-  const isCreditor = same(inv.creditor, me ?? "");
-  const isDebtor = same(inv.debtor, me ?? "");
-  const isViewer = inv.viewers.some((v) => same(v, me ?? ""));
+  const isCreditor = inv.mine === "creditor";
+  const isDebtor = inv.mine === "debtor";
   const party = isCreditor || isDebtor;
+  const partner = isCreditor ? inv.debtor : inv.creditor;
+  const mayClear = inv.clears.creditor && inv.clears.debtor;
   const st = STATUS_NAME[inv.status];
   const loops = snap.cycles.filter((c) => c.ids.includes(id));
 
@@ -58,7 +61,7 @@ export default function InvoicePage() {
   return (
     <>
       <PageHead
-        title={`${nameOf(inv.debtor)} owes ${nameOf(inv.creditor)}`}
+        title={party ? `${nameOf(inv.debtor)} owes ${nameOf(inv.creditor)}` : inv.sharedBy ? `Invoice #${id}, shared by ${nameOf(inv.sharedBy)}` : `Invoice #${id}`}
       />
       <NeedMe why="see this invoice">
         <div className="grid-2" style={{ alignItems: "start" }}>
@@ -112,12 +115,22 @@ export default function InvoicePage() {
             <div className="row">
               {!a && (
                 <button className="btn red" onClick={unseal}>
-                  {party || isViewer ? "Show amounts" : "Try to show amounts"}
+                  {party || inv.sharedBy ? "Show amounts" : "Try to show amounts"}
                 </button>
               )}
               {isDebtor && inv.status === InvoiceStatus.Proposed && (
                 <>
-                  <button className="btn red" onClick={() => engine && me && act(`Accepting invoice #${id}`, (s) => engine.accept(me, id, s))}>
+                  <button
+                    className="btn red"
+                    onClick={() =>
+                      engine &&
+                      me &&
+                      act(`Accepting invoice #${id}`, async (s) => {
+                        await engine.accept(me, id, clears ?? clearing, s);
+                        void checkLoops(); // this debt may close a loop
+                      })
+                    }
+                  >
                     Accept
                   </button>
                   <button className="btn ghost" onClick={() => engine && me && act(`Rejecting invoice #${id}`, (s) => engine.reject(me, id, s))}>
@@ -139,60 +152,65 @@ export default function InvoicePage() {
           </article>
 
           <div style={{ display: "grid", gap: 18 }}>
+            {isDebtor && inv.status === InvoiceStatus.Proposed && (
+              <div className="panel">
+                <Choice on={clears ?? clearing} set={setClears} title="Let loops go through it">
+                  Once you accept, this debt can be cleared against what other firms owe you.
+                </Choice>
+              </div>
+            )}
+
             <div className="panel">
-              <h3>What you can do here</h3>
+              <h3>{party ? "What everyone else sees" : "What you can see"}</h3>
               {party ? (
                 <p className="muted small">
-                  You are the {isCreditor ? "creditor" : "debtor"}. You and {nameOf(isCreditor ? inv.debtor : inv.creditor)} can decrypt both amounts. A
-                  third firm, the clearing bot and the public see only that this invoice exists, its due date and its status.
+                  Two wallets, <span className="mono">{short(inv.wallets.debtor)}</span> and <span className="mono">{short(inv.wallets.creditor)}</span>, the
+                  due date and the status. {inv.poolId ? "The supplier of a group buy is public, its buyers are not." : `You and ${nameOf(partner)} use them only with each other, so nobody can tell that they are yours.`}{" "}
+                  {inv.viewers.length ? `Only you, ${nameOf(partner)} and the viewers` : `Only you and ${nameOf(partner)}`} can read the amounts.
                 </p>
-              ) : isViewer ? (
-                <p className="muted small">A firm on this invoice shared it with you, so you can decrypt it.</p>
+              ) : inv.sharedBy ? (
+                <p className="muted small">
+                  {nameOf(inv.sharedBy)} let you read the amounts on this invoice. The names of the two firms are not part of it: ask {nameOf(inv.sharedBy)}.
+                </p>
               ) : (
                 <p className="muted small">
-                  You are not on this invoice. You see that {nameOf(inv.debtor)} owes {nameOf(inv.creditor)}, because the list of who owes whom is public.
-                  You cannot read the amounts.
+                  You are not on this invoice, so you see what everyone sees: two wallets, a due date and a status. Which firms they belong to, and the
+                  amounts, stay hidden.
                 </p>
               )}
-              {inv.status === InvoiceStatus.Active && (
+              {party && inv.status === InvoiceStatus.Active && (
                 <p className="small" style={{ marginBottom: 0 }}>
-                  This invoice can be cleared in a loop when both firms have clearing turned on.{" "}
+                  {mayClear ? "Loops can go through this invoice. " : `No loop can touch this invoice, because ${inv.clears[inv.mine!] ? nameOf(partner) : "you"} ${inv.clears[inv.mine!] ? "keeps" : "keep"} clearing off. `}
                   <Link href="/concord" className="linkish">
-                    See loops
+                    Clearing
                   </Link>
                 </p>
               )}
             </div>
 
-            {party && (
-              <div className="panel">
-                <h3>Share with an accountant</h3>
-                <p className="muted small">The viewer can decrypt this invoice, now and after every change. Up to four viewers. This cannot be taken back.</p>
-                <div className="row">
-                  <input
-                    className="input"
-                    style={{ flex: "1 1 220px" }}
-                    placeholder="Viewer wallet address (0x…)"
-                    value={viewer}
-                    spellCheck={false}
-                    onChange={(e) => setViewer(e.target.value.trim())}
-                    aria-label="Viewer wallet address"
-                  />
-                  <button
-                    className="btn ghost"
-                    disabled={!isAddress(viewer, { strict: false })}
-                    onClick={() =>
-                      engine &&
-                      me &&
-                      act(`Sharing invoice #${id} with ${short(viewer)}`, async (s) => {
-                        await engine.share(me, id, viewer.toLowerCase() as Address, s);
-                        setViewer("");
-                      })
-                    }
-                  >
-                    Share
-                  </button>
-                </div>
+            {party && inv.viewers.length < 4 && (
+              <div className="panel" style={{ display: "grid", gap: 14 }}>
+                <h3>Share with a bank or an accountant</h3>
+                <p className="muted small" style={{ margin: 0 }}>
+                  They can read the amounts on this invoice, now and after every change. This cannot be taken back. They need a Netting account.
+                </p>
+                <FirmPicker label="Who may read it?" value={viewer} onChange={setViewer} exclude={[partner, ...inv.viewers]} />
+                <button
+                  className="btn ghost"
+                  style={{ justifySelf: "start" }}
+                  disabled={!viewer}
+                  onClick={() =>
+                    engine &&
+                    me &&
+                    viewer &&
+                    act(`Sharing invoice #${id} with ${nameOf(viewer)}`, async (s) => {
+                      await engine.share(me, id, viewer, s);
+                      setViewer(null);
+                    })
+                  }
+                >
+                  Share
+                </button>
               </div>
             )}
 

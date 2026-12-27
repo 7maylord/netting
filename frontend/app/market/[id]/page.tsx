@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Address } from "viem";
 import { Bead, Who } from "@/components/Bead";
 import Ladder, { countdown } from "@/components/Ladder";
-import { NeedMe, PageHead } from "@/components/Page";
+import { Choice, NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { dateOf, money, same } from "@/lib/format";
 import { useNet } from "@/lib/net";
@@ -15,9 +15,11 @@ import { MemberState, POOL_STATE_NAME, PoolState } from "@/lib/types";
 export default function PoolPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const { me, snap, poolMeta, engine, run, refresh, orders, remember, nameOf, live, activity } = useNet();
+  const { me, snap, poolMeta, engine, run, refresh, orders, remember, nameOf, live, activity, clearing, checkLoops } = useNet();
   const busy = activity?.state === "run";
   const [qty, setQty] = useState("");
+  const [clears, setClears] = useState<boolean | null>(null); // null: as the firm chose for all its invoices
+  const [fresh, setFresh] = useState(false);
   const pool = snap.pools.find((p) => p.id === id);
 
   if (!pool) {
@@ -44,6 +46,7 @@ export default function PoolPage() {
   const myInvoice = me ? pool.invoiceOf[me.toLowerCase()] : undefined;
   const toInvoice = pool.members.length - pool.nextToInvoice;
   const due = pool.deadline + pool.creditDays * 86400;
+  const before = me && snap.pools.some((p) => p.id !== id && same(p.supplier, pool.supplier) && me.toLowerCase() in p.memberState);
 
   let q: bigint | null = null;
   try {
@@ -102,22 +105,24 @@ export default function PoolPage() {
             </div>
             <div>
               <div className="hint" style={{ marginBottom: 8 }}>
-                Members ({pool.activeMembers}). Order sizes are private.
+                {pool.activeMembers} {pool.activeMembers === 1 ? "buyer" : "buyers"}
+                {isMember ? ", including you" : ""}. {isSupplier ? "Only you can see who they are." : "Only the supplier can see who they are."}
               </div>
-              <div className="members">
-                {pool.members.length === 0 && <span className="muted small">Nobody has joined yet.</span>}
-                {pool.members.map((m) => {
-                  const st = pool.memberState[m.toLowerCase()];
-                  const o = orders[`${id}:${m.toLowerCase()}`];
-                  return (
-                    <span key={m} className={`member ${st === MemberState.Cancelled ? "cancelled" : ""}`}>
-                      <Bead address={m} size="s" />
-                      {nameOf(m)}
-                      {isSupplier && o !== undefined && <span className="mono"> · {o.toString()}</span>}
-                    </span>
-                  );
-                })}
-              </div>
+              {isSupplier && (
+                <div className="members">
+                  {pool.members.map((m) => {
+                    const st = pool.memberState[m.toLowerCase()];
+                    const o = orders[`${id}:${m.toLowerCase()}`];
+                    return (
+                      <span key={m} className={`member ${st === MemberState.Cancelled ? "cancelled" : ""}`}>
+                        <Bead address={m} size="s" />
+                        {nameOf(m)}
+                        {o !== undefined && <span className="mono">{o.toLocaleString()}</span>}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             <p className="small muted" style={{ margin: 0 }}>
               Buyers pay {pool.creditDays} days after close, by {dateOf(due)}. Each order becomes an invoice for order × tier price, already accepted.
@@ -129,8 +134,8 @@ export default function PoolPage() {
               <div className="panel">
                 <h3>This is your pool</h3>
                 <p className="muted small">
-                  You cannot join it. You see each order only after the pool succeeds and that order is turned into an invoice, because you must deliver
-                  it. Nobody can read the total, not even you.
+                  You cannot join it. You see who joins, but each order only after the pool succeeds and that order is turned into an invoice, because you
+                  must deliver it. Nobody can read the total, not even you.
                 </p>
                 {Object.keys(pool.invoiceOf).length > 0 && (
                   <button className="btn ghost" onClick={unsealOrders}>
@@ -165,6 +170,18 @@ export default function PoolPage() {
                     ))}
                   </div>
                 )}
+                {!isMember && (
+                  <>
+                    <Choice on={clears ?? clearing} set={setClears} title="Let loops go through it">
+                      What you will owe {nameOf(pool.supplier)} can then be cleared against what other firms owe you.
+                    </Choice>
+                    {before && (
+                      <Choice on={fresh} set={setFresh} title="Use a new wallet for this pool">
+                        You have bought from {nameOf(pool.supplier)} before. With a new wallet, nobody else can tell that it is the same buyer.
+                      </Choice>
+                    )}
+                  </>
+                )}
                 <div className="row">
                   <button
                     className="btn red"
@@ -174,7 +191,7 @@ export default function PoolPage() {
                       me &&
                       act(isMember ? "Changing your order" : `Joining pool #${id}`, async (s) => {
                         if (isMember) await engine.changeOrder(me, id, q!, s);
-                        else await engine.join(me, id, q!, s);
+                        else await engine.join(me, id, q!, { clears: clears ?? clearing, fresh }, s);
                         remember({ orders: { [`${id}:${me.toLowerCase()}`]: q! } });
                         setQty("");
                       })
@@ -235,7 +252,17 @@ export default function PoolPage() {
                   {toInvoice} {toInvoice === 1 ? "member is" : "members are"} left. Each gets an accepted invoice to {nameOf(pool.supplier)} for their order ×
                   the tier {pool.tierReached} price. Anyone can run this.
                 </p>
-                <button className="btn red" onClick={() => engine && me && act("Issuing pool invoices", (s) => engine.invoiceBatch(me, id, 20, s))}>
+                <button
+                  className="btn red"
+                  onClick={() =>
+                    engine &&
+                    me &&
+                    act("Issuing pool invoices", async (s) => {
+                      await engine.invoiceBatch(me, id, 20, s);
+                      void checkLoops(); // these debts may close a loop
+                    })
+                  }
+                >
                   Issue invoices
                 </button>
               </div>

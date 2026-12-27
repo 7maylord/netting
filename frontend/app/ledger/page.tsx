@@ -5,24 +5,25 @@ import { useMemo, useState } from "react";
 import InvoiceStrip from "@/components/InvoiceStrip";
 import Sealed from "@/components/Sealed";
 import { NeedMe, PageHead } from "@/components/Page";
-import { money, same } from "@/lib/format";
+import { money } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { InvoiceStatus } from "@/lib/types";
 
 const order = (s: number) => (s === InvoiceStatus.Proposed ? 0 : s === InvoiceStatus.Active ? 1 : 2);
 
 export default function LedgerPage() {
-  const { me, snap, amounts, engine, run, remember } = useNet();
+  const { me, stage, snap, amounts, engine, run, remember, nameOf } = useNet();
   const [face, setFace] = useState<"recv" | "pay">("recv");
 
   const recv = useMemo(
-    () => snap.invoices.filter((i) => same(i.creditor, me ?? "")).sort((a, b) => order(a.status) - order(b.status) || a.dueDate - b.dueDate),
-    [snap.invoices, me],
+    () => snap.invoices.filter((i) => i.mine === "creditor").sort((a, b) => order(a.status) - order(b.status) || a.dueDate - b.dueDate),
+    [snap.invoices],
   );
   const pay = useMemo(
-    () => snap.invoices.filter((i) => same(i.debtor, me ?? "")).sort((a, b) => order(a.status) - order(b.status) || a.dueDate - b.dueDate),
-    [snap.invoices, me],
+    () => snap.invoices.filter((i) => i.mine === "debtor").sort((a, b) => order(a.status) - order(b.status) || a.dueDate - b.dueDate),
+    [snap.invoices],
   );
+  const shared = snap.invoices.filter((i) => i.sharedBy);
   const mine = [...recv, ...pay];
   const sealedLeft = mine.filter((i) => !amounts[i.id]).length;
   const active = (l: typeof recv) => l.filter((i) => i.status === InvoiceStatus.Active);
@@ -44,9 +45,9 @@ export default function LedgerPage() {
     <>
       <PageHead
         title="Ledger"
-        lede="What other firms owe you, and what you owe them. Only you and the other firm can read an amount."
+        lede="What other firms owe you, and what you owe them. Nobody else can see who you trade with, or any amount."
         right={
-          me && (
+          stage === "ready" && (
             <>
               <button className="btn ghost" onClick={unsealAll} disabled={!sealedLeft}>
                 {sealedLeft ? "Show amounts" : "Amounts shown"}
@@ -111,6 +112,21 @@ export default function LedgerPage() {
             {pay.length ? pay.map((i) => <InvoiceStrip key={i.id} inv={i} side="pay" />) : <div className="empty">You do not owe any firm.</div>}
           </section>
         </div>
+        {shared.length > 0 && (
+          <div className="panel" style={{ marginTop: 20 }}>
+            <h3>Shared with you</h3>
+            <ul className="history">
+              {shared.map((i) => (
+                <li key={i.id}>
+                  <Link className="linkish" href={`/invoice/${i.id}`}>
+                    Invoice #{i.id}
+                  </Link>
+                  <span className="muted">by {nameOf(i.sharedBy)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </NeedMe>
     </>
   );

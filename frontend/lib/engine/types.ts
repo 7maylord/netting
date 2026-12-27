@@ -4,7 +4,8 @@ import type { Amounts, Reading, Snapshot, Tier } from "../types";
 /** Reports each step of a long action ("Encrypting in your browser", "Waiting for the chain"). */
 export type Step = (label: string) => void;
 
-export type ClearResult = { cycleId: number; txHash?: string };
+/** `clears`: may loops go through it? `fresh`: use a wallet that nobody has seen. */
+export type Terms = { clears: boolean; fresh: boolean };
 
 /**
  * One interface, two engines:
@@ -14,33 +15,39 @@ export type ClearResult = { cycleId: number; txHash?: string };
  */
 export interface Engine {
   kind: "sim" | "live";
-  /** With `me`, `trust[me]` is exact (not capped): the switch shows and revokes all of it. */
   snapshot(me?: Address | null): Promise<Snapshot>;
 
   // decryption: each throws if the caller may not decrypt
   revealInvoices(me: Address, ids: number[], step?: Step): Promise<Record<number, Amounts>>;
-  revealCleared(me: Address, step?: Step): Promise<Reading>;
+  /** What each of these loops took off its invoices. */
+  revealTaken(me: Address, cycles: number[], step?: Step): Promise<Record<number, bigint>>;
   revealBalance(me: Address, step?: Step): Promise<Reading>;
   revealOrder(me: Address, poolId: number, member: Address, step?: Step): Promise<bigint>;
 
-  // firm
-  setPeers(me: Address, peers: string[], on: boolean, step?: Step): Promise<void>;
+  // account
+  openAccount(me: Address, step?: Step): Promise<void>;
+  /** Test money, straight into the account. */
   faucet(me: Address, amount: bigint, step?: Step): Promise<void>;
+  /** From the firm's own wallet into its account, and back. */
+  deposit(me: Address, amount: bigint, step?: Step): Promise<void>;
+  withdraw(me: Address, amount: bigint, step?: Step): Promise<void>;
 
   // invoices
-  issue(me: Address, debtor: Address, amount: bigint, dueDate: number, step?: Step): Promise<{ id: number; handle: string } | undefined>;
-  accept(me: Address, id: number, step?: Step): Promise<void>;
+  issue(me: Address, debtor: Address, amount: bigint, dueDate: number, terms: Terms, step?: Step): Promise<{ id: number; handle: string } | undefined>;
+  accept(me: Address, id: number, clears: boolean, step?: Step): Promise<void>;
   reject(me: Address, id: number, step?: Step): Promise<void>;
   close(me: Address, id: number, step?: Step): Promise<void>;
   share(me: Address, id: number, viewer: Address, step?: Step): Promise<void>;
   pay(me: Address, id: number, amount: bigint, step?: Step): Promise<void>;
 
   // clearing
-  clear(me: Address, ids: number[], step?: Step): Promise<ClearResult>;
+  setClearing(me: Address, ids: number[], on: boolean, step?: Step): Promise<void>;
+  /** Has the clearing bot look for loops now. Returns how many it cleared. */
+  checkLoops(step?: Step): Promise<number>;
 
   // group buy
-  openPool(me: Address, tiers: Tier[], deadline: number, creditDays: number, step?: Step): Promise<number | undefined>;
-  join(me: Address, poolId: number, qty: bigint, step?: Step): Promise<void>;
+  openPool(me: Address, tiers: Tier[], deadline: number, creditDays: number, clears: boolean, step?: Step): Promise<number | undefined>;
+  join(me: Address, poolId: number, qty: bigint, terms: Terms, step?: Step): Promise<void>;
   changeOrder(me: Address, poolId: number, qty: bigint, step?: Step): Promise<void>;
   cancelOrder(me: Address, poolId: number, step?: Step): Promise<void>;
   closePool(me: Address, poolId: number, step?: Step): Promise<void>;

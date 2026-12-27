@@ -1,200 +1,115 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useState } from "react";
+import ClearingSwitch, { ClearingTerms } from "@/components/ClearingSwitch";
 import LoopGraph from "@/components/LoopGraph";
 import { NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { EXPLORER } from "@/lib/env";
-import { findLoops, missingTrust, partnersOf, pickRound, type Loop } from "@/lib/graph";
-import { short } from "@/lib/format";
+import { dateOf } from "@/lib/format";
 import { useNet } from "@/lib/net";
 
 export default function Concord() {
-  const { me, snap, engine, run, refresh, nameOf, cleared, remember, live } = useNet();
-  const [sel, setSel] = useState<number>(0);
-  const [zapped, setZapped] = useState<number[]>([]);
+  const { me, snap, engine, run, refresh, taken, remember, activity } = useNet();
+  const [last, setLast] = useState<{ found: number; total: number } | null>(null);
+  const found = last?.total === snap.cycles.length ? last.found : null; // old news once more loops are cleared
 
-  const loops = useMemo(() => findLoops(snap.invoices, snap.cycles, snap.trust), [snap.invoices, snap.cycles, snap.trust]);
-  const blocked = useMemo(() => {
-    const all = findLoops(snap.invoices, snap.cycles);
-    const ok = new Set(loops.map((l) => [...l.ids].sort().join(",")));
-    return all.filter((l) => !ok.has([...l.ids].sort().join(",")));
-  }, [snap.invoices, snap.cycles, loops]);
-  const current: Loop | undefined = loops[sel] ?? loops[0];
-  const myPeers = me ? (snap.trust[me.toLowerCase()] ?? []) : [];
-  const myOn = myPeers.length > 0;
-  const partners = me ? partnersOf(me, snap.invoices) : [];
+  const mine = new Set(snap.invoices.filter((i) => i.mine).map((i) => i.id));
+  const loops = snap.cycles.filter((c) => c.ids.some((id) => mine.has(id))).reverse();
+  const known = loops.every((c) => taken[c.id] !== undefined);
+  const total = known ? loops.reduce((t, c) => t + taken[c.id], 0n) : null;
 
-  const log = async (txHash?: string) => {
-    if (!live || !txHash) return;
-    await fetch("/api/clearing/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ txHash }) }).catch(() => null);
-  };
-
-  const clearLoops = (list: Loop[]) =>
-    me &&
+  const check = () =>
     engine &&
-    run(list.length > 1 ? `Clearing ${list.length} loops` : `Clearing a loop of ${list[0].ids.length}`, async (step) => {
-      for (const l of list) {
-        const r = await engine.clear(me, l.ids, step);
-        await log(r.txHash);
-        setZapped((z) => [...z, ...l.ids]);
-      }
-      await new Promise((r) => setTimeout(r, 600));
-      setZapped([]);
-      setSel(0);
+    run("Checking for loops", async (step) => {
+      const n = await engine.checkLoops(step);
+      setLast({ found: n, total: snap.cycles.length + n });
       await refresh();
     });
 
-  const toggle = () =>
-    me && engine && run(myOn ? "Turning clearing off" : "Turning clearing on", async (step) => {
-      await engine.setPeers(me, myOn ? myPeers : partners, !myOn, step);
-      await refresh();
-    });
-
-  const accept = (peers: string[]) =>
-    me && engine && run(`Accepting ${peers.length} firm${peers.length > 1 ? "s" : ""} for clearing`, async (step) => {
-      await engine.setPeers(me, peers, true, step);
-      await refresh();
-    });
-
-  const firmsOf = (l: Loop) => l.ids.map((id) => snap.invoices.find((i) => i.id === id)!.debtor);
+  const show = () => me && engine && run("Decrypting what your loops cleared", async (step) => remember({ taken: await engine.revealTaken(me, loops.map((c) => c.id), step) }));
 
   return (
     <>
       <PageHead
         title="Clearing"
-        lede="Find invoices that go round in a loop and clear them without moving money. The smallest amount comes off every invoice in the loop, so no firm's net position changes."
+        lede="When debts go round in a loop, the smallest amount comes off every one of them and no money moves. A bot finds the loops. It sees code numbers instead of firms, and no amounts."
       />
-      <NeedMe why="clear loops">
+      <NeedMe why="clear your debts">
         <div className="concord">
           <div className="panel" style={{ padding: "clamp(10px,2vw,22px)" }}>
-            <LoopGraph selected={current?.ids ?? []} zapped={zapped} />
+            <LoopGraph />
           </div>
           <aside style={{ display: "grid", gap: 18 }}>
             <div className="panel" style={{ display: "grid", gap: 14 }}>
-              <button className="switch" role="switch" aria-checked={myOn} onClick={toggle} disabled={!me || (!myOn && partners.length === 0)}>
-                <span className="track">
-                  <span className="knob" />
-                </span>
-                <span>
-                  <b>Clearing for {me ? nameOf(me) : "you"}</b>
-                  <br />
-                  <span className="small muted">{myOn
-                      ? `On with ${myPeers.length} firm${myPeers.length > 1 ? "s" : ""}. A loop clears only if every firm in it accepts every other.`
-                      : "Off. No loop can touch your invoices."}</span>
-                </span>
-              </button>
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <span className="small muted">Total cleared from your receivables</span>
-                <span className="row">
-                  <Sealed value={cleared} />
-                  {cleared === null && (
-                    <button
-                      className="linkish small"
-                      onClick={() =>
-                        me &&
-                        engine &&
-                        run("Decrypting your cleared total", async (s) => remember({ cleared: await engine.revealCleared(me, s) }))
-                      }
-                    >
-                      Show amount
-                    </button>
-                  )}
-                </span>
-              </div>
+              <ClearingSwitch />
+              <ClearingTerms />
             </div>
 
             <div className="panel" style={{ display: "grid", gap: 12 }}>
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <h3>Loops ready ({loops.length})</h3>
-                {loops.length > 1 && (
-                  <button className="btn ghost small" onClick={() => clearLoops(pickRound(loops))}>
-                    Clear a full round
-                  </button>
-                )}
-              </div>
-              {loops.length === 0 ? (
-                <p className="muted small" style={{ margin: 0 }}>
-                  No loop can be cleared now. A loop needs active invoices that go round, and every firm in it must have clearing on.
-                  The same loop clears only once.
+              <h3>Find loops</h3>
+              <p className="muted small" style={{ margin: 0 }}>
+                The bot looks every time an invoice is accepted, so you do not have to do anything. You can also ask it to look now.
+              </p>
+              <button className="btn red" style={{ justifySelf: "start" }} onClick={check} disabled={activity?.state === "run"}>
+                Check for loops now
+              </button>
+              {found !== null && (
+                <p className="small" role="status" style={{ margin: 0 }}>
+                  {found ? `Cleared ${found} loop${found === 1 ? "" : "s"}. ` : "There is no loop to clear now. "}
+                  {!found && "A loop needs open invoices that go round, with clearing on at both sides of each one."}
                 </p>
-              ) : (
-                <div className="loops">
-                  {loops.slice(0, 8).map((l, n) => (
-                    <button key={l.ids.join("-")} className="loop" aria-pressed={current === l} onClick={() => setSel(n)}>
-                      <span className="chain">
-                        {firmsOf(l).map((f, k) => (
-                          <span key={k} className="row" style={{ gap: 4 }}>
-                            {nameOf(f).split(" ")[0]}
-                            <span className="arrow">→</span>
-                          </span>
-                        ))}
-                        {nameOf(firmsOf(l)[0]).split(" ")[0]}
-                      </span>
-                      <span className="tiny muted mono">
-                        {l.ids.length} invoices: {l.ids.map((x) => `#${x}`).join(" ")}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {current && (
-                <button className="btn red" onClick={() => clearLoops([current])}>
-                  Clear this loop
-                </button>
               )}
             </div>
 
-            {snap.peersStale && (
-              <p className="small muted" role="status" style={{ margin: 0 }}>
-                Clearing peers and past clearings could not be fully read from the chain, so some loops may be missing,
-                already cleared, or may fail. The contract still checks every loop. Refresh to retry.
-              </p>
-            )}
-
-            {blocked.length > 0 && (
-              <div className="panel">
-                <h3>Waiting for consent</h3>
-                <ul style={{ margin: "8px 0 0", paddingLeft: 18 }} className="small">
-                  {blocked.slice(0, 4).map((l) => {
-                    const miss = missingTrust(firmsOf(l), snap.trust);
-                    const mine = me ? miss[me.toLowerCase()] : undefined;
-                    return (
-                      <li key={l.ids.join("-")}>
-                        A loop of {l.ids.length} through {firmsOf(l).map((f) => nameOf(f).split(" ")[0]).join(", ")} waits for{" "}
-                        {Object.keys(miss).map((f) => nameOf(f)).join(" and ")} to accept the other firms in it.{" "}
-                        {mine && (
-                          <button className="linkish" onClick={() => accept(mine)}>
-                            Accept {mine.map((f) => nameOf(f).split(" ")[0]).join(", ")}
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-            <div className="panel">
-              <h3>Cleared so far</h3>
-              {snap.cycles.length === 0 ? (
+            <div className="panel" style={{ display: "grid", gap: 12 }}>
+              <h3>Loops you were in ({loops.length})</h3>
+              {loops.length === 0 ? (
                 <p className="muted small" style={{ margin: 0 }}>
-                  No loop has been cleared yet.
+                  None of your invoices has been in a loop yet.
                 </p>
               ) : (
-                <ol className="history">
-                  {[...snap.cycles].reverse().map((c) => (
-                    <li key={c.id}>
-                      <b>Loop #{c.id}</b>
-                      <span className="muted">{c.ids.map((x) => `#${x}`).join(" → ")}</span>
-                      {c.txHash && (
-                        <a className="linkish mono tiny" href={`${EXPLORER}/tx/${c.txHash}`} target="_blank" rel="noreferrer">
-                          {short(c.txHash)}
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ol>
+                <>
+                  <div className="row">
+                    <Sealed value={total} size="mid" />
+                    {known ? (
+                      <span className="small muted">less to pay, and less to wait for</span>
+                    ) : (
+                      <button className="linkish" onClick={show}>
+                        Show amounts
+                      </button>
+                    )}
+                  </div>
+                  <ol className="history">
+                    {loops.map((c) => (
+                      <li key={c.id}>
+                        <Sealed value={taken[c.id]} />
+                        <span>
+                          off{" "}
+                          {c.ids
+                            .filter((id) => mine.has(id))
+                            .map((id, n) => (
+                              <span key={id}>
+                                {n > 0 && " and "}
+                                <Link className="linkish" href={`/invoice/${id}`}>
+                                  #{id}
+                                </Link>
+                              </span>
+                            ))}
+                        </span>
+                        <span className="muted">
+                          {c.ids.length} firms{c.at ? `, ${dateOf(c.at)}` : ""}
+                        </span>
+                        {c.txHash && (
+                          <a className="linkish tiny" href={`${EXPLORER}/tx/${c.txHash}`} target="_blank" rel="noreferrer">
+                            Transaction
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </>
               )}
             </div>
           </aside>

@@ -1,8 +1,8 @@
 name: clearing bot
 
-# Clears loops that are ready (frontend/scripts/clearer.ts). Needs two repository secrets:
-#   CLEARER_PRIVATE_KEY  a wallet that holds only test BNB for gas
-#   BSC_TESTNET_RPC      a BSC testnet RPC that serves event logs
+# Clears loops that the site missed (frontend/scripts/clearer.ts). Needs two repository secrets:
+#   CLEARER_PRIVATE_KEY  the clearer named in the contract. It opens the codes, and its test BNB pays for gas
+#   BSC_TESTNET_RPC      a BSC testnet RPC
 on:
   schedule:
     - cron: "7,37 * * * *" # every 30 minutes, away from the busy full hour
@@ -33,7 +33,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm clear:once
         env:
-          NEXT_PUBLIC_NETTING: "0x560889972eAEa4675EfB5d31c76612fc89647004"
-          NEXT_PUBLIC_DEPLOY_BLOCK: "149998426"
+          NEXT_PUBLIC_NETTING: "0x70b4CDC8817b4789af51684ADD8325352e91eBcD"
           BSC_TESTNET_RPC: ${{ secrets.BSC_TESTNET_RPC }}
           CLEARER_PRIVATE_KEY: ${{ secrets.CLEARER_PRIVATE_KEY }}

@@ -13,9 +13,6 @@ export const LIVE = Boolean(ADDR.token && ADDR.netting && ADDR.groupBuy);
 
 export const RPC = process.env.NEXT_PUBLIC_BSC_TESTNET_RPC || "https://bsc-testnet.bnbchain.org";
 
-/** First block to scan for events in live mode (the deploy block). 0 = scan only recent blocks. */
-export const DEPLOY_BLOCK = BigInt(process.env.NEXT_PUBLIC_DEPLOY_BLOCK || "0");
-
 export const ZAMA_RELAYER = "https://relayer.testnet.zama.org";
 
 export const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID || "";

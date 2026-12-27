@@ -11,15 +11,19 @@ export const POOL_STATE_NAME = ["None", "Open", "Closing", "Succeeded", "Failed"
 export const MemberState = { None: 0, Active: 1, Cancelled: 2 } as const;
 export type MemberState = (typeof MemberState)[keyof typeof MemberState];
 
-/** Public part of an invoice. Amounts are never here: they stay encrypted. */
+/** An invoice as the signed-in firm sees it. Amounts are never here: they stay encrypted. */
 export type Invoice = {
   id: number;
-  creditor: Address;
+  creditor: Address; // the firm, if this firm can tell which one it is. Else the wallet on the chain.
   debtor: Address;
+  wallets: { creditor: Address; debtor: Address }; // what everyone else sees
   dueDate: number; // unix seconds
   status: InvoiceStatus;
   poolId: number;
   viewers: Address[];
+  clears: { creditor: boolean; debtor: boolean }; // does this side let loops go through it?
+  mine?: "creditor" | "debtor";
+  sharedBy?: Address; // I am a viewer, and this firm let me in
   handle?: string; // the ciphertext of what is left. It changes with every payment and clearing.
 };
 
@@ -28,7 +32,7 @@ export type Reading = { value: bigint; handle: string };
 export type Amounts = { original: bigint; outstanding: bigint; handle: string };
 
 /** Decrypted invoice amounts without those whose ciphertext has changed since. */
-export function stillCurrent(read: Record<number, Amounts>, invoices: Invoice[]): Record<number, Amounts> {
+export function stillCurrent(read: Record<number, Amounts>, invoices: Pick<Invoice, "id" | "handle">[]): Record<number, Amounts> {
   const now = new Map(invoices.map((i) => [i.id, i.handle]));
   return Object.fromEntries(Object.entries(read).filter(([id, a]) => (now.get(Number(id)) ?? a.handle) === a.handle));
 }
@@ -45,7 +49,7 @@ export type Pool = {
   activeMembers: number;
   nextToInvoice: number;
   tiers: Tier[];
-  members: Address[];
+  members: Address[]; // firms where I can tell, else wallets
   memberState: Record<string, MemberState>; // lowercased address
   invoiceOf: Record<string, number>; // member -> invoice id, after invoiceBatch
 };
@@ -55,15 +59,18 @@ export type Cycle = { id: number; ids: number[]; txHash?: string; at?: number };
 export type Snapshot = {
   invoices: Invoice[];
   pools: Pool[];
-  trust: Record<string, string[]>; // lowercased firm -> lowercased peers it accepts in a loop
-  peersStale?: boolean; // the event index could not catch up: loops may be missing, already cleared, or revert
   cycles: Cycle[];
+  accounts: Address[]; // every firm with an account, in the order they opened it
   now: number; // unix seconds (sim clock or chain time)
-  mine?: { cleared: string; balance: string }; // ciphertexts of the caller's own totals
+  balance?: string; // the ciphertext of my balance
 };
+
+/** Accounts share a group of 16. A payment rewrites every balance in it, so it hides among them. */
+export const GROUP = 16;
+export const groupOf = (accounts: Address[], firm: Address) => Math.floor(accounts.findIndex((a) => a.toLowerCase() === firm.toLowerCase()) / GROUP);
 
 export type Firm = { address: Address; name: string; trade?: string };
 
-export type PoolMeta = { poolId: number; product: string; unit: string; note?: string };
+export type PoolMeta = { poolId: number; supplier?: string; product: string; unit: string; note?: string };
 
-export const EMPTY: Snapshot = { invoices: [], pools: [], trust: {}, cycles: [], now: 0 };
+export const EMPTY: Snapshot = { invoices: [], pools: [], cycles: [], accounts: [], now: 0 };

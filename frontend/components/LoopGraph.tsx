@@ -1,118 +1,120 @@
 "use client";
 
 import { useMemo } from "react";
-import { toneOf, initialsOf } from "./Bead";
+import { initialsOf, toneOf } from "./Bead";
 import { useNet } from "@/lib/net";
-import type { Invoice } from "@/lib/types";
-import { InvoiceStatus } from "@/lib/types";
+import { InvoiceStatus, type Invoice } from "@/lib/types";
+
+type Point = { x: number; y: number };
+const C = 300; // the middle, where I am
+const PAIRS = 24; // other firms' wallets to draw at most
+const at = (r: number, turn: number): Point => ({ x: C + r * Math.sin(turn * 2 * Math.PI), y: C - r * Math.cos(turn * 2 * Math.PI) });
+
+/** A line from a to b that bends to the left of travel, so A to B and B to A stay apart. */
+function thread(a: Point, b: Point, bend: number, gapA: number, gapB: number) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const q = { x: (a.x + b.x) / 2 - dy * bend, y: (a.y + b.y) / 2 + dx * bend };
+  const pull = (p: Point, r: number) => {
+    const l = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    return `${p.x + ((q.x - p.x) / l) * r} ${p.y + ((q.y - p.y) / l) * r}`;
+  };
+  return `M${pull(a, gapA)} Q${q.x} ${q.y} ${pull(b, gapB)}`;
+}
 
 /**
- * The public graph: firms round a circle, one thread per active invoice (debtor -> creditor).
- * No amounts anywhere. Red threads join two firms that accept each other for clearing; dashed ones
- * do not. A loop also needs every firm in it to accept every other (see lib/graph.ts).
+ * Open invoices as this firm sees them: its partners by name, one thread for each invoice (from who
+ * owes to who is owed), and around them every other invoice, which is two wallets and no names.
  */
-export default function LoopGraph({ selected, zapped, onPick }: { selected: number[]; zapped: number[]; onPick?: (firm: string) => void }) {
+export default function LoopGraph() {
   const { snap, nameOf, me } = useNet();
-  const active = useMemo(() => snap.invoices.filter((i) => i.status === InvoiceStatus.Active), [snap.invoices]);
-  const firms = useMemo(() => {
-    const s = new Set<string>();
-    active.forEach((i) => (s.add(i.debtor.toLowerCase()), s.add(i.creditor.toLowerCase())));
-    Object.keys(snap.trust).forEach((f) => snap.trust[f].length && s.add(f));
-    return [...s].sort();
-  }, [active, snap.trust]);
+  const { mine, partners, others } = useMemo(() => {
+    const active = snap.invoices.filter((i) => i.status === InvoiceStatus.Active);
+    const mine = active.filter((i) => i.mine);
+    return { mine, partners: [...new Set(mine.map(partnerOf))].sort(), others: active.filter((i) => !i.mine) };
+  }, [snap.invoices]);
 
-  const R = 220, C = 300;
-  const pos = useMemo(() => {
-    const m: Record<string, { x: number; y: number }> = {};
-    firms.forEach((f, i) => {
-      const a = -Math.PI / 2 + (i / Math.max(1, firms.length)) * Math.PI * 2;
-      m[f] = { x: C + R * Math.cos(a), y: C + R * Math.sin(a) };
-    });
-    return m;
-  }, [firms]);
+  if (!mine.length && !others.length) return <div className="empty">No open invoices yet, so there is nothing to clear.</div>;
 
-  // parallel invoices between the same pair bend apart
-  const bends = useMemo(() => {
-    const count: Record<string, number> = {};
-    const out: Record<number, number> = {};
-    active.forEach((i) => {
-      const k = [i.debtor, i.creditor].map((x) => x.toLowerCase()).sort().join("-");
-      count[k] = (count[k] ?? 0) + 1;
-      out[i.id] = count[k];
-    });
-    return out;
-  }, [active]);
-
-  const path = (i: Invoice) => {
-    const a = pos[i.debtor.toLowerCase()], b = pos[i.creditor.toLowerCase()];
-    if (!a || !b) return "";
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const k = 0.18 + (bends[i.id] - 1) * 0.14; // bend to the left of travel, so A->B and B->A separate
-    const qx = mx - (dy / len) * len * k, qy = my + (dx / len) * len * k;
-    const pull = (p: { x: number; y: number }, r: number) => {
-      const ux = qx - p.x, uy = qy - p.y;
-      const l = Math.hypot(ux, uy) || 1;
-      return { x: p.x + (ux / l) * r, y: p.y + (uy / l) * r };
-    };
-    const s = pull(a, 30), e = pull(b, 34);
-    return `M${s.x} ${s.y} Q${qx} ${qy} ${e.x} ${e.y}`;
+  const place = (f: string) => at(170, 0.25 + partners.indexOf(f) / partners.length); // two partners: one on each side
+  const center = { x: C, y: C };
+  const drawn: Record<string, number> = {};
+  const times = (id: number) => snap.cycles.filter((c) => c.ids.includes(id)).length;
+  const firm = (f: string, p: Point, isMe = false) => {
+    const name = nameOf(f);
+    return (
+      <g key={f} className={`n ${isMe ? "me" : ""}`}>
+        <circle className="core" cx={p.x} cy={p.y} r={isMe ? 28 : 22} fill={toneOf(f)} />
+        <text className="c" x={p.x} y={p.y + 4}>
+          {initialsOf(name)}
+        </text>
+        <text x={p.x} y={p.y + (isMe ? 48 : p.y > C - 1 ? 42 : -32)}>
+          {isMe ? "You" : name.length > 18 ? name.slice(0, 17) + "…" : name}
+        </text>
+      </g>
+    );
   };
-
-  if (!firms.length) return <div className="empty">No active invoices yet, so there is nothing to clear.</div>;
 
   return (
     <div className="graph">
-      <svg viewBox="0 0 600 600" role="img" aria-label={`Public debt graph: ${firms.length} firms, ${active.length} active invoices. Amounts are not shown.`}>
+      <svg viewBox="0 0 600 600" role="img" aria-label={`${mine.length} open invoices between you and ${partners.length} firms, and ${others.length} between other firms, whose names are hidden.`}>
         <defs>
           <marker id="ga" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
             <path d="M0 0 L10 5 L0 10 z" fill="context-stroke" />
           </marker>
         </defs>
-        <circle cx={C} cy={C} r={R} fill="none" stroke="rgba(239,232,218,0.06)" strokeDasharray="2 6" />
-        {active.map((i) => {
-          const [d, c] = [i.debtor.toLowerCase(), i.creditor.toLowerCase()];
-          const ok = snap.trust[d]?.includes(c) && snap.trust[c]?.includes(d);
-          const cls = ["e", ok ? "ok" : "no", selected.includes(i.id) ? "sel" : "", zapped.includes(i.id) ? "zap" : ""].join(" ");
+        {others.slice(0, PAIRS).map((i, n, all) => {
+          const turn = (n + 0.5) / all.length;
+          const [a, b] = [at(272, turn - 0.011), at(272, turn + 0.011)];
           return (
-            <path key={i.id} className={cls} d={path(i)} markerEnd="url(#ga)">
+            <g key={i.id} className="other">
+              <title>#{i.id}: between two other firms</title>
+              <path d={thread(a, b, -0.35, 6, 6)} />
+              <circle cx={a.x} cy={a.y} r={5} />
+              <circle cx={b.x} cy={b.y} r={5} />
+            </g>
+          );
+        })}
+        {mine.map((i) => {
+          const f = partnerOf(i);
+          const owed = i.mine === "creditor";
+          const way = `${f}:${owed}`;
+          drawn[way] = (drawn[way] ?? 0) + 1;
+          const bend = 0.12 + (drawn[way] - 1) * 0.16;
+          const loops = times(i.id);
+          return (
+            <path
+              key={`${i.id}:${loops}` /* a new loop plays the animation again */}
+              className={`e ${loops ? "zap" : i.clears.creditor && i.clears.debtor ? "ok" : "no"}`}
+              d={owed ? thread(place(f), center, bend, 26, 36) : thread(center, place(f), bend, 32, 30)}
+              markerEnd="url(#ga)"
+            >
               <title>
-                #{i.id}: {nameOf(i.debtor)} owes {nameOf(i.creditor)}
+                #{i.id}: {owed ? `${nameOf(f)} owes you` : `you owe ${nameOf(f)}`}
               </title>
             </path>
           );
         })}
-        {firms.map((f) => {
-          const p = pos[f];
-          const on = (snap.trust[f]?.length ?? 0) > 0;
-          const isMe = me?.toLowerCase() === f;
-          const name = nameOf(f);
-          const below = p.y > C;
-          return (
-            <g key={f} className={`n ${isMe ? "me" : ""}`} onClick={() => onPick?.(f)} data-knot>
-              <circle className="ring" cx={p.x} cy={p.y} r={30} stroke={on ? "var(--moss)" : "rgba(239,232,218,0.3)"} />
-              <circle className="core" cx={p.x} cy={p.y} r={22} fill={toneOf(f)} />
-              <text className="c" x={p.x} y={p.y + 4}>
-                {initialsOf(name)}
-              </text>
-              <text x={p.x} y={p.y + (below ? 50 : -38)}>
-                {name.length > 18 ? name.slice(0, 17) + "…" : name}
-                {isMe ? " (you)" : ""}
-              </text>
-            </g>
-          );
-        })}
+        {partners.map((f) => firm(f, place(f)))}
+        {me && firm(me, center, true)}
       </svg>
       <div className="legend" aria-hidden="true">
         <span>
-          <i /> can be cleared
+          <i /> loops can go through it
         </span>
         <span>
-          <i className="no" /> a firm has clearing off
+          <i className="no" /> one side keeps clearing off
         </span>
-        <span>green ring = clearing on</span>
+        <span>
+          <i className="done" /> went through a loop
+        </span>
+        {others.length > 0 && (
+          <span>
+            <i className="other" /> {others.length} between other firms
+          </span>
+        )}
       </div>
     </div>
   );
 }
+
+const partnerOf = (i: Invoice) => (i.mine === "creditor" ? i.debtor : i.creditor).toLowerCase();

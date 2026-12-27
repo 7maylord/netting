@@ -6,59 +6,75 @@ import { Suspense, useMemo, useState } from "react";
 import { Bead, Who } from "@/components/Bead";
 import { NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
-import { dateOf, fromUnits, money, relDays, same, sym, toUnits } from "@/lib/format";
+import { dateOf, fromUnits, money, relDays, short, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
-import { InvoiceStatus } from "@/lib/types";
+import { GROUP, groupOf, InvoiceStatus } from "@/lib/types";
 
 const ALL = 2n ** 64n - 1n; // the contract pays min(amount, outstanding)
 
 function Settle() {
   const search = useSearchParams();
-  const { me, snap, amounts, balance, engine, run, refresh, remember, nameOf, activity } = useNet();
+  const { me, snap, amounts, balance, engine, run, runThenRead, remember, nameOf, activity } = useNet();
   const busy = activity?.state === "run"; // one payment at a time
   const payables = useMemo(
-    () => snap.invoices.filter((i) => same(i.debtor, me ?? "") && i.status === InvoiceStatus.Active).sort((a, b) => a.dueDate - b.dueDate),
-    [snap.invoices, me],
+    () => snap.invoices.filter((i) => i.mine === "debtor" && i.status === InvoiceStatus.Active).sort((a, b) => a.dueDate - b.dueDate),
+    [snap.invoices],
   );
   const pre = Number(search.get("invoice"));
   const [pick, setPick] = useState<number | null>(Number.isFinite(pre) && pre > 0 ? pre : null);
   const [amount, setAmount] = useState("");
+  const [move, setMove] = useState("");
   const inv = payables.find((i) => i.id === pick) ?? payables[0];
   const a = inv ? amounts[inv.id] : undefined;
-
-  let units: bigint | null = null;
-  try {
-    units = amount ? toUnits(amount) : null;
-  } catch {
-    units = null;
-  }
+  const parse = (v: string) => {
+    try {
+      const n = v ? toUnits(v) : 0n;
+      return n > 0n && n < 2n ** 64n ? n : null;
+    } catch {
+      return null;
+    }
+  };
+  const units = parse(amount);
+  const moving = parse(move);
+  // the accounts whose balances this payment rewrites, mine and the other firm's groups
+  const groups = me && inv ? [...new Set([me, inv.creditor].map((f) => groupOf(snap.accounts, f)))] : [];
+  const crowd = snap.accounts.filter((_, i) => groups.includes(Math.floor(i / GROUP))).length;
 
   const unsealBal = () => me && engine && run("Decrypting your balance", async (s) => remember({ balance: await engine.revealBalance(me, s) }));
   const unsealInv = () =>
     me && engine && inv && run(`Decrypting invoice #${inv.id}`, async (s) => remember({ amounts: await engine.revealInvoices(me, [inv.id], s) }));
 
+  /** An action on my own account, and then its balance. */
+  const onAccount = (label: string, act: (step: (s: string) => void) => Promise<void>) =>
+    me &&
+    engine &&
+    runThenRead(
+      label,
+      (step) => act(step).then(() => setMove("")),
+      "Done. Reading your new balance",
+      async (step) => remember({ balance: await engine.revealBalance(me, step) }),
+    );
+
   const pay = (value: bigint) =>
     me &&
     engine &&
     inv &&
-    run(`Paying ${nameOf(inv.creditor)}`, async (step) => {
-      await engine.pay(me, inv.id, value, step);
-      setAmount("");
-      // what moved stays secret on chain; refresh what we can read
-      const [after, bal] = await Promise.all([engine.revealInvoices(me, [inv.id], step), balance !== null ? engine.revealBalance(me, step) : Promise.resolve(null)]);
-      remember({ amounts: after, ...(bal !== null ? { balance: bal } : {}) });
-      await refresh();
-    });
+    runThenRead(
+      `Paying ${nameOf(inv.creditor)}`,
+      (step) => engine.pay(me, inv.id, value, step).then(() => setAmount("")),
+      "Paid. Reading the new amounts",
+      async (step) => {
+        const [after, bal] = await Promise.all([engine.revealInvoices(me, [inv.id], step), balance !== null ? engine.revealBalance(me, step) : Promise.resolve(null)]);
+        remember({ amounts: after, ...(bal !== null ? { balance: bal } : {}) });
+      },
+    );
 
   return (
     <NeedMe why="pay what you owe">
       <div className="grid-2" style={{ alignItems: "start" }}>
         <section style={{ display: "grid", gap: 18 }}>
           <div className="panel" style={{ display: "grid", gap: 12 }}>
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <h3>Your {sym} balance</h3>
-              <span className="pill">confidential token</span>
-            </div>
+            <h3>Your account</h3>
             <div className="row">
               <Sealed value={balance} size="big" />
               {balance === null && (
@@ -70,19 +86,28 @@ function Settle() {
             <div className="row">
               <button
                 className="btn ghost small"
-                onClick={() =>
-                  me &&
-                  engine &&
-                  run(`Minting 1,000,000 test ${sym}`, async (s) => {
-                    await engine.faucet(me, toUnits("1000000"), s); // cUSDCMock mints at most 1,000,000 a call
-                    if (balance !== null) remember({ balance: await engine.revealBalance(me, s) });
-                  })
-                }
+                disabled={busy}
+                onClick={() => onAccount(`Getting 1,000,000 test ${sym}`, (s) => engine!.faucet(me!, toUnits("1000000"), s)) /* the test token gives at most 1,000,000 a call */}
               >
                 Get 1m test {sym}
               </button>
-              <span className="tiny muted">Test token on BSC testnet. Only you can read your balance.</span>
             </div>
+            <label className="field">
+              <span>Move money, in {sym}</span>
+              <input className="input" inputMode="decimal" placeholder="250,000" value={move} onChange={(e) => setMove(e.target.value)} />
+            </label>
+            <div className="row">
+              <button className="btn ghost small" disabled={busy || !moving} onClick={() => onAccount("Taking money out", (s) => engine!.withdraw(me!, moving!, s))}>
+                Take out
+              </button>
+              <button className="btn ghost small" disabled={busy || !moving} onClick={() => onAccount("Adding money from your wallet", (s) => engine!.deposit(me!, moving!, s))}>
+                Add from my wallet
+              </button>
+            </div>
+            <span className="tiny muted">
+              Money you take out goes to your own wallet{me ? ` (${short(me)})` : ""}. Everyone can see that money went in or out, not how much. If there is
+              not enough, taking out empties the account, and adding moves nothing.
+            </span>
           </div>
 
           <div className="panel" style={{ display: "grid", gap: 10 }}>
@@ -155,8 +180,9 @@ function Settle() {
               </button>
             </div>
             <p className="small muted" style={{ margin: 0 }}>
-              The contract never takes more than is owed. If your balance is too low, the token moves nothing and the invoice does not change. The chain
-              records that you paid, never how much. The first payment also lets Netting move your {sym} for invoices (one extra signature).
+              The contract never takes more than is owed. If your account holds less than that, nothing moves and the invoice does not change. Everyone can
+              see that this invoice was paid, not by whom or how much. The payment hides among the {crowd} firms whose balances it rewrites
+              {crowd < GROUP ? ", so it hides better as more firms join" : ""}.
             </p>
             <div className="row tiny muted">
               <Bead address={inv.creditor} size="s" /> {nameOf(inv.creditor)} sees the new balance when they open the invoice.
@@ -173,7 +199,7 @@ export default function SettlePage() {
     <>
       <PageHead
         title="Pay an invoice"
-        lede="Pay what is left in a confidential stablecoin. Only you and the other firm can read the amount."
+        lede="Pay what is left from your private account. Only you and the other firm can read the amount."
       />
       <Suspense fallback={<div className="empty">Loading…</div>}>
         <Settle />

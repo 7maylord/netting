@@ -1,12 +1,11 @@
 -- Netting off-chain data.
 --
 -- Privacy rule: this database never holds an invoice amount, an order size, a balance or any
--- other amount. Amounts live only on chain, encrypted with Zama FHE. Here: firm names, pool
--- product names, and a log of cleared loops (invoice ids and transaction hashes).
+-- other amount, and nothing about who trades with whom. Here: firm names and pool product names.
 --
 -- Access: row-level security is on and no policy is granted to anon or authenticated. The
 -- browser never talks to Supabase. Only the Next.js server reads and writes, with the
--- service-role key, after it checks a wallet signature (firms, pool_meta) or a receipt (clearing_runs).
+-- service-role key, after it checks a wallet signature.
 
 create table if not exists public.firms (
   address    text primary key check (address ~ '^0x[0-9a-f]{40}$'),
@@ -25,18 +24,8 @@ create table if not exists public.pool_meta (
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.clearing_runs (
-  cycle_id    bigint primary key,
-  invoice_ids integer[] not null check (cardinality(invoice_ids) between 2 and 16),
-  tx_hash     text not null check (tx_hash ~ '^0x[0-9a-f]{64}$'),
-  cleared_by  text not null check (cleared_by ~ '^0x[0-9a-f]{40}$'),
-  cleared_at  timestamptz not null default now()
-);
-create index if not exists clearing_runs_tx_idx on public.clearing_runs (tx_hash);
-
-alter table public.firms         enable row level security;
-alter table public.pool_meta     enable row level security;
-alter table public.clearing_runs enable row level security;
+alter table public.firms     enable row level security;
+alter table public.pool_meta enable row level security;
 
 -- No policies on purpose: anon and authenticated get no rows. The service role bypasses RLS.
-revoke all on public.firms, public.pool_meta, public.clearing_runs from anon, authenticated;
+revoke all on public.firms, public.pool_meta from anon, authenticated;
