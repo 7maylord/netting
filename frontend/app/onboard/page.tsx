@@ -5,12 +5,20 @@ import { useState } from "react";
 import type { Address } from "viem";
 import { Bead } from "@/components/Bead";
 import ClearingSwitch, { ClearingTerms } from "@/components/ClearingSwitch";
+import Icon from "@/components/Icon";
 import { PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { DEMO_FIRMS } from "@/lib/engine/demo";
 import { short, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { useWallet } from "@/lib/wallet";
+
+/** The number of a step, and a check once it is done. */
+const Mark = ({ step, done }: { step: number; done: boolean }) => (
+  <span className="knotnum" role="img" aria-label={`Step ${step}${done ? ", done" : ""}`}>
+    {done ? <Icon name="check" /> : step}
+  </span>
+);
 
 export default function Onboard() {
   const { live, me, setDemoMe, stage, unlock, unlocking, unlockError, firms, saveFirm, engine, run, runThenRead, refresh, balance, remember, clearing, nameOf, snap, loadError } = useNet();
@@ -54,7 +62,7 @@ export default function Onboard() {
       />
       <div className="steps">
         <article className={`panel stepcard ${steps[0] ? "done" : ""}`}>
-          <span className="knotnum">1</span>
+          <Mark step={1} done={steps[0]} />
           <h3>{live ? "Sign in with Privy" : "Choose a demo firm"}</h3>
           <div className="body">
             {live ? (
@@ -119,7 +127,7 @@ export default function Onboard() {
         </article>
 
         <article className={`panel stepcard ${steps[1] ? "done" : ""}`}>
-          <span className="knotnum">2</span>
+          <Mark step={2} done={steps[1]} />
           <h3>{live && !ready ? "Open your account" : "Name your firm"}</h3>
           <div className="body">
             <p className="muted small">
@@ -146,7 +154,7 @@ export default function Onboard() {
         </article>
 
         <article className={`panel stepcard ${steps[2] ? "done" : ""}`}>
-          <span className="knotnum">3</span>
+          <Mark step={3} done={steps[2]} />
           <h3>Decide on clearing</h3>
           <div className="body">
             <ClearingTerms />
@@ -155,7 +163,7 @@ export default function Onboard() {
         </article>
 
         <article className={`panel stepcard ${steps[3] ? "done" : ""}`}>
-          <span className="knotnum">4</span>
+          <Mark step={4} done={steps[3]} />
           <h3>Get test {sym}</h3>
           <div className="body">
             <p className="muted small">
@@ -181,6 +189,7 @@ export default function Onboard() {
               </button>
               {balance === null && ready && me && (
                 <button className="linkish" onClick={() => engine && run("Decrypting your balance", async (s) => remember({ balance: await engine.revealBalance(me, s) }))}>
+                  <Icon name="eye" />
                   Show balance
                 </button>
               )}

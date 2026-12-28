@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import Icon from "@/components/Icon";
 import InvoiceStrip from "@/components/InvoiceStrip";
 import Sealed from "@/components/Sealed";
 import { NeedMe, PageHead } from "@/components/Page";
@@ -50,6 +51,7 @@ export default function LedgerPage() {
           stage === "ready" && (
             <>
               <button className="btn" onClick={unsealAll} disabled={!sealedLeft}>
+                <Icon name="eye" />
                 {sealedLeft ? "Show amounts" : "Amounts shown"}
               </button>
               <Link className="btn red" href="/invoice/new">

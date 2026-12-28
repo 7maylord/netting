@@ -49,6 +49,7 @@ export default function Veil() {
       <div className="veil-table">
         {ROWS.map((r) => {
           const can = r.who === "all" || (r.who !== "none" && r.who.includes(seat));
+          const text = typeof r.value === "object" ? r.value[seat] : r.value;
           return (
             <div className="veil-row" key={r.what}>
               <div>
@@ -59,7 +60,7 @@ export default function Veil() {
                 {typeof r.value === "bigint" ? (
                   <Sealed value={can ? r.value : null} format={r.fmt} label={r.who === "none" ? "nobody" : "encrypted"} />
                 ) : (
-                  <span className="mono">{typeof r.value === "string" ? r.value : r.value[seat]}</span>
+                  <span className={text === WALLETS ? "mono" : undefined}>{text}</span>
                 )}
               </div>
             </div>

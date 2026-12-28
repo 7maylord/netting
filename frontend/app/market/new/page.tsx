@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import Icon from "@/components/Icon";
 import { Choice, NeedMe, PageHead } from "@/components/Page";
 import { money, sym, toUnits } from "@/lib/format";
 import { useNet } from "@/lib/net";
@@ -108,7 +109,7 @@ export default function NewPool() {
                     />
                     {rows.length > 1 && (
                       <button className="btn" type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove tier ${i + 1}`}>
-                        ×
+                        <Icon name="cross" />
                       </button>
                     )}
                   </div>
@@ -116,6 +117,7 @@ export default function NewPool() {
               </div>
               {rows.length < 3 && (
                 <button className="linkish" type="button" onClick={() => setRows([...rows, { qty: "", price: "" }])}>
+                  <Icon name="plus" />
                   Add a tier
                 </button>
               )}
@@ -150,7 +152,7 @@ export default function NewPool() {
                     <span className="bar">
                       <i style={{ ["--w" as string]: `${30 + i * 30}%` }} />
                     </span>
-                    <b className="mono small">
+                    <b>
                       {money(t.unitPrice)} <span className="muted">/{unit || "unit"}</span>
                     </b>
                   </div>

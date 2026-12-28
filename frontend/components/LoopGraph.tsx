@@ -44,12 +44,14 @@ export default function LoopGraph() {
     return (
       <g key={f} className={`n ${isMe ? "me" : ""}`}>
         <circle className="core" cx={p.x} cy={p.y} r={isMe ? 28 : 22} fill={toneOf(f)} />
-        <text className="c" x={p.x} y={p.y + 4}>
-          {initialsOf(name)}
+        <text className="c" x={p.x} y={p.y} dominantBaseline="central">
+          {isMe ? "You" : initialsOf(name)}
         </text>
-        <text x={p.x} y={p.y + (isMe ? 48 : p.y > C - 1 ? 42 : -32)}>
-          {isMe ? "You" : name.length > 18 ? name.slice(0, 17) + "…" : name}
-        </text>
+        {!isMe && (
+          <text x={p.x} y={p.y + (p.y > C - 1 ? 42 : -32)}>
+            {name.length > 18 ? name.slice(0, 17) + "…" : name}
+          </text>
+        )}
       </g>
     );
   };

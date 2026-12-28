@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { Who } from "@/components/Bead";
+import Icon from "@/components/Icon";
 import { NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { dateOf, fromUnits, money, relDays, short, sym, toUnits } from "@/lib/format";
@@ -79,6 +80,7 @@ function Settle() {
               <Sealed value={balance} size="big" />
               {balance === null && (
                 <button className="linkish" onClick={unsealBal}>
+                  <Icon name="eye" />
                   Show balance
                 </button>
               )}
@@ -105,8 +107,8 @@ function Settle() {
               </button>
             </div>
             <span className="tiny muted">
-              Money you take out goes to your own wallet{me ? ` (${short(me)})` : ""}. Everyone can see that money went in or out, not how much. If there is
-              not enough, taking out empties the account, and adding moves nothing.
+              Money you take out goes to your own wallet{me && <> (<span className="mono">{short(me)}</span>)</>}. Everyone can see that money went in or out,
+              not how much. If there is not enough, taking out empties the account, and adding moves nothing.
             </span>
           </div>
 
@@ -154,6 +156,7 @@ function Settle() {
                   <Sealed value={a?.outstanding} size="big" />
                   {!a && (
                     <button className="linkish" onClick={unsealInv}>
+                      <Icon name="eye" />
                       Show amount
                     </button>
                   )}

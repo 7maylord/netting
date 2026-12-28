@@ -2,7 +2,7 @@
    Netting. Plain and calm: full width, one primary action a page, motion only to show what an
    action changed. The dyed patch on an encrypted amount is the one textured thing.
 
-   Five rules, so that nobody has to think. lib/design.test.mjs checks what a script can.
+   Seven rules, so that nobody has to think. lib/design.test.mjs checks what a script can.
    1. Space says what belongs together. 4 or 8 inside a group, 16 between groups in a card, --gap
       between cards, --section between parts of a page. The parent sets it, never the thing itself.
    2. A line says what you can do. Faint (--line): it only groups. Strong (--line-press): press it
@@ -11,6 +11,10 @@
    4. What you chose turns to paper, like the invoice it stands for.
    5. A colour means one thing. Red: a debt, and the button that moves it on. Gold: a link, or it
       waits for somebody. Green: done, or on. Indigo dye: encrypted. Red words: something is wrong.
+   6. Text has seven sizes, each with a job. An amount is text, in figures of one width. Only a wallet
+      address is in the typewriter font.
+   7. An icon stands beside a word and never replaces it. The cross that takes a price tier away is
+      the only one alone.
    ===================================================================== */
 
 :root {
@@ -64,6 +68,15 @@
   --r-l: 20px; /* cards */
   --r-full: 999px; /* what you press */
   --tap: 44px; /* the height of everything you press or fill in */
+
+  /* text */
+  --t-12: 0.75rem; /* statuses, small print */
+  --t-14: 0.875rem; /* labels, notes, filters */
+  --t-16: 1rem; /* text, buttons */
+  --t-18: 1.125rem; /* card titles, the line under a page title */
+  --t-22: 1.375rem; /* totals, the logo */
+  --t-title: clamp(1.75rem, 2.6vw, 2.25rem); /* page titles, the amount a page is about */
+  --t-hero: clamp(2.25rem, 4vw, 4.25rem); /* the headline of the landing page */
 
   --font-display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
   --font-body: "Instrument Sans Variable", "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -130,7 +143,7 @@ body {
   color: var(--text);
   background: var(--indigo-900);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: var(--t-16);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -170,6 +183,9 @@ a,
   padding: 0;
   border: 0;
   background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-4);
 }
 
 ::selection {
@@ -224,7 +240,6 @@ button,
   width: 100vw;
   height: 100dvh;
   pointer-events: none;
-  font-family: var(--font-mono);
 }
 
 .frame {
@@ -281,7 +296,7 @@ button,
   .nav a {
     flex: 1 0 auto;
     padding: 0 var(--s-4);
-    font-size: 0.9rem;
+    font-size: var(--t-14);
   }
 }
 
@@ -296,7 +311,7 @@ button,
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 600;
-  font-size: 1.45rem;
+  font-size: var(--t-22);
   letter-spacing: -0.02em;
   font-variation-settings: "SOFT" 100, "WONK" 1;
 }
@@ -319,7 +334,7 @@ button,
   align-items: center;
   gap: var(--s-8);
   padding-right: var(--s-8);
-  font-size: 0.8rem;
+  font-size: var(--t-14);
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -338,16 +353,18 @@ button,
     display: none;
   }
   .brand {
-    gap: var(--s-8);
+    gap: var(--s-4);
   }
   .brand b {
-    font-size: 1.25rem;
+    font-size: var(--t-18);
+  }
+  .topbar-right,
+  .topbar .chip {
+    gap: var(--s-4);
   }
   .topbar .chip {
-    padding-right: var(--s-12);
-  }
-  .topbar .chip:not(.ident-btn) {
-    padding-left: var(--s-12);
+    min-width: var(--tap);
+    padding: var(--s-4);
   }
 }
 
@@ -408,18 +425,16 @@ h3 {
   line-height: 1.2;
   text-wrap: balance;
 }
-h1 {
-  font-size: clamp(1.7rem, 2.6vw, 2.3rem);
-}
+h1,
 h2 {
-  font-size: clamp(1.4rem, 2.2vw, 2rem);
+  font-size: var(--t-title);
 }
 h3 {
-  font-size: 1.12rem;
+  font-size: var(--t-18);
 }
 
 .lede {
-  font-size: 1.06rem;
+  font-size: var(--t-18);
   color: var(--text-2);
   max-width: 78ch;
 }
@@ -430,10 +445,45 @@ h3 {
   font-family: var(--font-mono);
 }
 .small {
-  font-size: 0.86rem;
+  font-size: var(--t-14);
 }
 .tiny {
-  font-size: 0.76rem;
+  font-size: var(--t-12);
+}
+/* amounts and other figures are all as wide as each other, so that they line up in a column */
+.figure,
+.sealed,
+.input.big,
+.rung,
+.clock,
+.example .amount,
+.figures-table td {
+  font-variant-numeric: tabular-nums;
+}
+/* the one amount a page is about */
+.figure.big,
+.sealed.big,
+.input.big {
+  font-size: var(--t-title);
+  letter-spacing: -0.02em;
+}
+
+/* an icon has the size and the colour of the word next to it */
+.ic {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:is(.ident-btn, .strip, .bale .top) .ic {
+  color: var(--text-dim);
+}
+:is(.knotnum, .spool) .ic {
+  stroke-width: 3;
 }
 
 /* what the page is, what it is for, and then what you can do on it */
@@ -468,7 +518,6 @@ h3 {
   background: linear-gradient(var(--fill), var(--fill)) no-repeat 0 0 / 0% 100%;
   color: var(--text);
   font-weight: 600;
-  font-size: 0.95rem;
   text-decoration: none;
   white-space: nowrap;
   transition: background-size 0.45s var(--ease), border-color 0.2s, filter 0.15s;
@@ -491,7 +540,7 @@ h3 {
 .switch:disabled {
   opacity: 0.45;
 }
-/* a sign instead of words */
+/* an icon alone */
 .btn[aria-label] {
   width: var(--tap);
   padding: 0;
@@ -513,7 +562,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   border: 1px solid var(--line-press);
   border-radius: var(--r-full);
   background-color: transparent;
-  font-size: 0.86rem;
+  font-size: var(--t-14);
   white-space: nowrap;
 }
 .chip:has(> .bead) {
@@ -603,7 +652,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   align-items: center;
   padding: var(--s-4) var(--s-8);
   border-radius: var(--r-s);
-  font-size: 0.78rem;
+  font-size: var(--t-12);
   font-weight: 500;
   letter-spacing: 0;
   background: color-mix(in srgb, var(--tone, var(--text-dim)) 30%, transparent);
@@ -653,7 +702,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 .field > legend,
 .field > span:first-child,
 .tiers > :first-child {
-  font-size: 0.82rem;
+  font-size: var(--t-14);
   color: var(--text-dim);
 }
 .field > legend {
@@ -679,9 +728,6 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   border-color: var(--bad);
 }
 .input.big {
-  font-family: var(--font-mono);
-  font-size: clamp(1.4rem, 4vw, 2rem);
-  letter-spacing: -0.02em;
   min-height: 64px;
 }
 /* price tiers: from how many, the price, and a button that takes the line away */
@@ -698,7 +744,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 }
 .err {
   color: var(--bad);
-  font-size: 0.86rem;
+  font-size: var(--t-14);
 }
 
 /* ---------------------------------------------------------------- beads (firms) */
@@ -715,14 +761,12 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   border-radius: 50%;
   background: radial-gradient(circle at 32% 28%, color-mix(in srgb, white 55%, transparent), transparent 34%) content-box, var(--tone) content-box;
   color: var(--ink);
-  font-family: var(--font-mono);
   font-weight: 600;
-  font-size: 0.76rem;
+  font-size: var(--t-12);
 }
 .bead.s {
   width: 32px;
   height: 32px;
-  font-size: 0.62rem;
 }
 .who {
   display: inline-flex;
@@ -739,7 +783,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 .who small {
   display: block;
   color: var(--text-dim);
-  font-size: 0.76rem;
+  font-size: var(--t-12);
 }
 
 /* ---------------------------------------------------------------- sealed amounts (adire dye) */
@@ -753,8 +797,6 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   height: 1.6em;
   padding: 0 0.5em;
   border-radius: var(--r-s);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
   overflow: hidden;
   vertical-align: middle;
   white-space: nowrap;
@@ -797,17 +839,17 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 }
 .sealed.big {
   min-width: 7ch;
-  font-size: clamp(1.5rem, 3.2vw, 2.3rem);
   height: 1.5em;
-  letter-spacing: -0.03em;
 }
 .sealed.mid {
-  font-size: 1.25rem;
+  font-size: var(--t-22);
 }
 .sealed .lock {
   position: relative;
-  font-family: var(--font-body);
-  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-4);
+  font-size: var(--t-12);
   line-height: 1;
   letter-spacing: 0;
   padding: var(--s-4) var(--s-8);
@@ -833,6 +875,9 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.ident-btn[aria-expanded="true"] .ic {
+  rotate: 180deg;
 }
 .ident-menu {
   position: absolute;
@@ -861,9 +906,12 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   text-align: left;
   text-decoration: none;
 }
+.opt > .ic {
+  margin-left: auto; /* after the word, so that all words start level */
+}
 .ident-menu .note {
   padding: var(--s-8);
-  font-size: 0.76rem;
+  font-size: var(--t-12);
   color: var(--text-dim);
 }
 
@@ -884,6 +932,8 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   box-shadow: var(--shadow);
 }
 .shuttle .spool {
+  display: grid;
+  place-items: center;
   flex: none;
   width: 28px;
   height: 28px;
@@ -896,24 +946,25 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   animation: none;
   border-color: var(--moss);
   background: var(--moss);
+  color: var(--ink);
 }
 .shuttle.err .spool {
   animation: none;
   border-color: var(--madder);
   background: var(--madder);
+  color: var(--on-red);
 }
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
-.shuttle b {
-  display: block;
-  font-size: 0.9rem;
-}
+.shuttle b,
 .shuttle span {
   display: block;
-  font-size: 0.8rem;
+  font-size: var(--t-14);
+}
+.shuttle span {
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
@@ -935,7 +986,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   justify-items: start;
 }
 .veil-row .note {
-  font-size: 0.8rem;
+  font-size: var(--t-14);
   color: var(--text-dim);
 }
 @container (max-width: 480px) {
@@ -960,7 +1011,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 }
 .totals dt {
   color: var(--text-dim);
-  font-size: 0.88rem;
+  font-size: var(--t-14);
 }
 /* each total stands above the list it adds up */
 @media (min-width: 901px) {
@@ -1014,7 +1065,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 }
 
 .strip {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
 }
 .strip .meta {
@@ -1022,7 +1073,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   flex-wrap: wrap;
   gap: var(--s-4) var(--s-8);
   align-items: center;
-  font-size: 0.78rem;
+  font-size: var(--t-14);
   color: var(--text-dim);
 }
 .strip .right {
@@ -1046,10 +1097,13 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 }
 @media (max-width: 700px) {
   .strip {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .strip > .ic {
+    grid-area: 1 / 3;
   }
   .strip .right {
-    grid-column: 1 / -1;
+    grid-area: 2 / 1 / auto / -1;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1095,7 +1149,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   grid-column: 1 / -1;
 }
 .facts dt {
-  font-size: 0.84rem;
+  font-size: var(--t-14);
   color: var(--text-dim);
 }
 .facts dd {
@@ -1123,6 +1177,9 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   justify-content: space-between;
   gap: var(--s-8);
 }
+.bale .top > .row {
+  flex: none; /* the arrow stays next to the status, however long the name is */
+}
 .ladder {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1135,7 +1192,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
-  font-size: 0.84rem;
+  font-size: var(--t-14);
 }
 .rung .bar {
   height: 12px;
@@ -1159,14 +1216,13 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   text-align: right;
 }
 .rung .q {
-  font-family: var(--font-mono);
   color: var(--text-dim);
 }
 .fog {
   display: inline-flex;
   align-items: center;
   gap: var(--s-8);
-  font-size: 0.82rem;
+  font-size: var(--t-14);
   color: var(--text-dim);
 }
 .fog::before {
@@ -1183,16 +1239,11 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   align-items: center;
   gap: var(--s-8);
   padding-right: var(--s-8);
-  font-size: 0.86rem;
+  font-size: var(--t-14);
 }
 .member.cancelled {
   opacity: 0.45;
   text-decoration: line-through;
-}
-
-.clock {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------------------------------------------------------------- clearing */
@@ -1261,7 +1312,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 }
 .graph .n text {
   fill: var(--cotton);
-  font-size: 13px;
+  font-size: var(--t-14);
   font-weight: 600;
   text-anchor: middle;
   paint-order: stroke;
@@ -1271,25 +1322,22 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 .graph .n text.c {
   fill: var(--ink);
   stroke: none;
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--t-12);
 }
 .graph .n.me circle.core {
   stroke: var(--cotton);
 }
 @media (max-width: 700px) {
-  .graph .n text {
-    font-size: 21px;
-  }
+  .graph .n text,
   .graph .n text.c {
-    font-size: 15px;
+    font-size: var(--t-22); /* the whole drawing is half as large there */
   }
 }
 .graph .legend {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-4) var(--s-16);
-  font-size: 0.74rem;
+  font-size: var(--t-12);
   color: var(--text-dim);
 }
 .graph .legend span {
@@ -1361,7 +1409,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   flex-wrap: wrap;
   gap: var(--s-4) var(--s-12);
   align-items: center;
-  font-size: 0.86rem;
+  font-size: var(--t-14);
 }
 
 /* ---------------------------------------------------------------- onboard */
@@ -1413,7 +1461,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--s-8) var(--gap);
-  font-size: 0.86rem;
+  font-size: var(--t-14);
   color: var(--text-dim);
   border-top: 1px solid var(--line);
 }
@@ -1434,7 +1482,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 .hero h1 {
   font-family: var(--font-display);
   font-weight: 500;
-  font-size: clamp(2.2rem, 4vw, 4.2rem);
+  font-size: var(--t-hero);
   line-height: 1.08;
   letter-spacing: -0.025em;
 }
@@ -1484,7 +1532,6 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   }
 }
 .hero .lede {
-  font-size: clamp(1.05rem, 1.3vw, 1.3rem);
   max-width: 58ch;
 }
 .band {
@@ -1643,17 +1690,15 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 }
 .example text {
   fill: var(--cotton);
-  font-size: 19px;
+  font-size: var(--t-22); /* the drawing is a little over half as large on most screens */
   font-weight: 600;
   text-anchor: middle;
 }
 .example text.amount {
-  font-family: var(--font-mono);
   font-weight: 500;
 }
 .example text.sub {
   fill: var(--cotton-dim);
-  font-size: 16px;
   font-weight: 400;
 }
 .figures-table {
@@ -1676,13 +1721,9 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   padding-left: 0;
   text-align: left;
 }
-.figures-table td {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
 .figures-table thead th {
   color: var(--text-dim);
-  font-size: 0.88rem;
+  font-size: var(--t-14);
 }
 .figures-table tfoot th,
 .figures-table tfoot td {

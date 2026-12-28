@@ -21,7 +21,7 @@ export default function Loom() {
     const ctx = cv?.getContext("2d");
     if (!cv || !ctx) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const mono = getComputedStyle(cv).fontFamily;
+    const font = getComputedStyle(cv).fontFamily;
     const born = performance.now();
     let w = 0, h = 0, gap = 34, R = 220;
     let px = -9999, py = -9999, tx = -9999, ty = -9999, force = 0, targetForce = 0, pointed = false;
@@ -50,7 +50,7 @@ export default function Loom() {
       ctx.clearRect(0, 0, w, h);
       ctx.lineWidth = 1;
       const bottom = heroEnd();
-      ctx.font = `500 12px ${mono}`;
+      ctx.font = `500 12px ${font}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       for (let i = 0, x = gap / 2; x < w; i++, x += gap) {

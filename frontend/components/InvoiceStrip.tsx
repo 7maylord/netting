@@ -6,6 +6,7 @@ import { STATUS_NAME } from "@/lib/types";
 import { dateOf, money, relDays } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { Who } from "./Bead";
+import Icon from "./Icon";
 import Sealed from "./Sealed";
 
 export default function InvoiceStrip({ inv, side }: { inv: Invoice; side: "recv" | "pay" }) {
@@ -18,7 +19,7 @@ export default function InvoiceStrip({ inv, side }: { inv: Invoice; side: "recv"
   // the whole row is one link, so the amount in it gets a `format`: that way it is not a button of its own
   return (
     <Link href={`/invoice/${inv.id}`} className="strip">
-      <span className="mono tiny muted">#{inv.id}</span>
+      <span className="tiny muted">#{inv.id}</span>
       <div className="group">
         <Who address={other} size="s" />
         <div className="meta">
@@ -32,6 +33,7 @@ export default function InvoiceStrip({ inv, side }: { inv: Invoice; side: "recv"
         <Sealed value={a?.outstanding} format={(v) => money(v)} />
         <span className="tiny muted">{a ? `left of ${money(a.original, true)}` : "outstanding"}</span>
       </div>
+      <Icon name="right" />
       <div className="yarn" aria-hidden="true">
         <i style={{ width: pct === null ? "100%" : `${pct}%`, opacity: pct === null ? 0.25 : 1 }} />
       </div>

@@ -33,10 +33,41 @@ test("every colour outside the tokens is a token or a mix of tokens", () => {
   assert.deepEqual(broken(/^(?!--)/, /#[0-9a-f]{3,8}\b|rgba?\(/i), []);
 });
 
-test("pages leave space, lines and colours to the stylesheet", () => {
+test("text has seven sizes, each with a job", () => {
+  assert.equal(declarations.filter((d) => d.name.startsWith("--t-")).length, 7);
+  const sizes = declarations.filter((d) => /^font(-size)?$/.test(d.name));
+  assert.ok(sizes.length > 20);
+  assert.deepEqual(sizes.filter((d) => !/^(var\(--t-[\w-]+\)|inherit)$/.test(d.value)).map((d) => `${d.name}: ${d.value}`), []);
+});
+
+test("only wallet addresses are in the typewriter font", () => {
+  // it says "a code, to compare or copy". An amount is there to be read, and is wider in that font
+  const rules = [...css.matchAll(/([^{};]+)\{[^{}]*var\(--font-mono\)/g)].map(([, selector]) => selector.trim());
+  assert.deepEqual(rules, [".mono"]);
+  const lines = pages.flatMap(([f, text]) => text.split("\n").map((l) => `${f}: ${l.trim()}`));
+  const uses = lines.filter((l) => /className=[^>]*\bmono\b/.test(l));
+  assert.ok(uses.length > 3);
+  assert.deepEqual(uses.filter((l) => !/\bshort\(|\bWALLETS\b/.test(l)), []);
+  assert.deepEqual(lines.filter((l) => /\bshort\(/.test(l) && !uses.includes(l)), []);
+});
+
+test("every button that shows something encrypted has the eye", () => {
+  const shows = pages.flatMap(([f, text]) => [...text.matchAll(/<button\b(?:[^>]|=>)*>([\s\S]*?)<\/button>/g)].filter(([, inside]) => /\b(Show|Reveal)\b/.test(inside)).map(([, inside]) => `${f}: ${inside.trim()}`));
+  assert.ok(shows.length > 5);
+  assert.deepEqual(shows.filter((b) => !b.includes('<Icon name="eye" />')), []);
+});
+
+test("an icon alone on a button has a name", () => {
+  // everywhere else the word next to it is the name, so screen readers skip the drawing
+  const alone = pages.flatMap(([f, text]) => [...text.matchAll(/<(button|a|Link)\b((?:[^>]|=>)*)>\s*<Icon\b[^>]*\/>\s*<\/\1>/g)].map(([s, , attributes]) => ({ s: `${f}: ${s}`, attributes })));
+  assert.ok(alone.length > 0);
+  assert.deepEqual(alone.filter((b) => !/aria-label=/.test(b.attributes)).map((b) => b.s), []);
+});
+
+test("pages leave space, lines, colours and type to the stylesheet", () => {
   assert.ok(pages.length > 20);
   const inline = pages.flatMap(([f, text]) =>
-    [...text.matchAll(/style=\{\{([^}]*)\}\}/g)].filter(([, s]) => /\b(gap|margin|padding|border|background|color)\w*:/i.test(s)).map(([s]) => `${f}: ${s}`),
+    [...text.matchAll(/style=\{\{([^}]*)\}\}/g)].filter(([, s]) => /\b(gap|margin|padding|border|background|color|font|letter)\w*:/i.test(s)).map(([s]) => `${f}: ${s}`),
   );
   assert.deepEqual(inline, []);
 });

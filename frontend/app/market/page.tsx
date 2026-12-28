@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Who } from "@/components/Bead";
+import Icon from "@/components/Icon";
 import Ladder, { countdown } from "@/components/Ladder";
 import { NeedMe, PageHead } from "@/components/Page";
 import { useNet } from "@/lib/net";
@@ -65,7 +66,10 @@ export default function Market() {
                       <h3>{meta?.product ?? `Pool #${p.id}`}</h3>
                       {meta?.unit && <span className="small muted">priced per {meta.unit}</span>}
                     </div>
-                    <span className={`pill ${st.toLowerCase()}`}>{st}</span>
+                    <span className="row">
+                      <span className={`pill ${st.toLowerCase()}`}>{st}</span>
+                      <Icon name="right" />
+                    </span>
                   </div>
                   <Who address={p.supplier} sub="supplier" size="s" />
                   <Ladder pool={p} unit={meta?.unit ?? "unit"} />

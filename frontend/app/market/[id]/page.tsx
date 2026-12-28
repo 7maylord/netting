@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import type { Address } from "viem";
 import { Bead, Who } from "@/components/Bead";
+import Icon from "@/components/Icon";
 import Ladder, { countdown } from "@/components/Ladder";
 import { Choice, NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
@@ -119,7 +120,7 @@ export default function PoolPage() {
                       <span key={m} className={`member ${st === MemberState.Cancelled ? "cancelled" : ""}`}>
                         <Bead address={m} size="s" />
                         {nameOf(m)}
-                        {o !== undefined && <span className="mono">{o.toLocaleString()}</span>}
+                        {o !== undefined && <span className="figure">{o.toLocaleString()}</span>}
                       </span>
                     );
                   })}
@@ -141,6 +142,7 @@ export default function PoolPage() {
                 </p>
                 {Object.keys(pool.invoiceOf).length > 0 && (
                   <button className="btn" onClick={unsealOrders}>
+                    <Icon name="eye" />
                     Show your buyers&apos; orders
                   </button>
                 )}
@@ -150,9 +152,11 @@ export default function PoolPage() {
                 <h3>{isMember ? "Your order" : "Join this pool"}</h3>
                 {isMember && (
                   <div className="row">
-                    <Sealed value={myOrder} size="mid" format={(v) => `${v.toLocaleString()} ${unit}s`} />
+                    <Sealed value={myOrder} size="mid" format={(v) => v.toLocaleString()} />
+                    {unit}s
                     {myOrder === undefined && (
                       <button className="linkish" onClick={unsealMine}>
+                        <Icon name="eye" />
                         Show order
                       </button>
                     )}
@@ -166,7 +170,7 @@ export default function PoolPage() {
                   <div className="small muted group">
                     <span>Only your browser knows this number. If the pool reaches a tier you would owe:</span>
                     {pool.tiers.map((t, i) => (
-                      <span key={i} className="mono">
+                      <span key={i} className="figure">
                         tier {i + 1}: {money(q! * t.unitPrice)}
                       </span>
                     ))}
@@ -242,6 +246,7 @@ export default function PoolPage() {
                   private.
                 </p>
                 <button className="btn red" onClick={() => engine && me && act(`Finalizing pool #${id}`, (s) => engine.finalizePool(me, id, s))}>
+                  <Icon name="eye" />
                   Reveal the tier
                 </button>
               </div>

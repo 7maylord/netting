@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Address } from "viem";
 import { Who } from "@/components/Bead";
 import FirmPicker from "@/components/FirmPicker";
+import Icon from "@/components/Icon";
 import { Choice, NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { dateOf, relDays, short } from "@/lib/format";
@@ -115,6 +116,7 @@ export default function InvoicePage() {
             <div className="row">
               {!a && (
                 <button className="btn" onClick={unseal}>
+                  <Icon name="eye" />
                   {party || inv.sharedBy ? "Show amounts" : "Try to show amounts"}
                 </button>
               )}

@@ -5,7 +5,7 @@ import { decoded } from "@/lib/decoded";
 
 const STEPS = 12;
 
-/** Text that resolves from encrypted-looking characters, left to right, in half a second: when it appears and when it changes. */
+/** An amount whose figures settle from left to right in half a second: when it appears and when it changes. */
 export default function Decode({ text }: { text: string }) {
   const [at, setAt] = useState({ text, step: 0 });
   useEffect(() => {

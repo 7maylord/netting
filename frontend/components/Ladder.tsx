@@ -16,7 +16,7 @@ export default function Ladder({ pool, unit = "unit" }: { pool: Pool; unit?: str
             <span className="bar">
               <i style={{ ["--w" as string]: `${Math.max(12, Number((t.minQty * 100n) / max))}%` }} />
             </span>
-            <b className="mono small">
+            <b>
               {money(t.unitPrice)}
               <span className="muted"> /{unit}</span>
             </b>

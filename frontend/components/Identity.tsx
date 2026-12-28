@@ -8,6 +8,18 @@ import { short } from "@/lib/format";
 import { useNet } from "@/lib/net";
 import { useWallet } from "@/lib/wallet";
 import { Bead } from "./Bead";
+import Icon from "./Icon";
+
+/** Its own component, so that it forgets the copy when the menu closes. */
+function CopyAddress({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button className="opt" role="menuitem" onClick={() => void navigator.clipboard?.writeText(address).then(() => setCopied(true), () => setCopied(false))}>
+      {copied ? "Address copied" : "Copy my address"}
+      <Icon name={copied ? "check" : "copy"} />
+    </button>
+  );
+}
 
 /** Top-right: in Demo mode you "stand in" one of five firms; in Live mode you sign in with Privy. */
 export default function Identity() {
@@ -41,6 +53,7 @@ export default function Identity() {
       <button className="chip ident-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Bead address={me ?? undefined} size="s" />
         <b>{me ? nameOf(me) : "Choose a firm"}</b>
+        <Icon name="down" />
       </button>
       {open && (
         <div className="ident-menu" role="menu">
@@ -52,9 +65,7 @@ export default function Identity() {
               <Link className="opt" role="menuitem" href="/onboard" onClick={() => setOpen(false)}>
                 Set up your firm
               </Link>
-              <button className="opt" role="menuitem" onClick={() => void navigator.clipboard?.writeText(me ?? "")}>
-                Copy my address
-              </button>
+              <CopyAddress address={me ?? ""} />
               <button
                 className="opt"
                 role="menuitem"

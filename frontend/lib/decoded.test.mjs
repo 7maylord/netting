@@ -12,6 +12,14 @@ test("a decoding amount ends exactly right and never changes length", () => {
   }
 });
 
+test("only the figures change while an amount decodes", () => {
+  // figures are all as wide as each other in the text font, letters are not: a letter in between would make the line jump
+  const shape = (s) => s.replace(/\d/g, "0");
+  for (const text of ["$4,000,000", "≈₦2.5m", "1,000 bags", "Cleared"]) {
+    for (let step = 0; step <= 12; step++) assert.equal(shape(decoded(text, step, 12)), shape(text));
+  }
+});
+
 test("an amount is hidden before it decodes", () => {
   assert.notEqual(decoded("$4,000,000", 0, 12), "$4,000,000");
 });

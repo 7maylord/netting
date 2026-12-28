@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import ClearingSwitch, { ClearingTerms } from "@/components/ClearingSwitch";
+import Icon from "@/components/Icon";
 import LoopGraph from "@/components/LoopGraph";
 import { NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
@@ -77,6 +78,7 @@ export default function Concord() {
                       <span className="small muted">less to pay, and less to wait for</span>
                     ) : (
                       <button className="linkish" onClick={show}>
+                        <Icon name="eye" />
                         Show amounts
                       </button>
                     )}
@@ -102,8 +104,9 @@ export default function Concord() {
                           {c.ids.length} firms{c.at ? `, ${dateOf(c.at)}` : ""}
                         </span>
                         {c.txHash && (
-                          <a className="tiny" href={`${EXPLORER}/tx/${c.txHash}`} target="_blank" rel="noreferrer">
+                          <a className="linkish tiny" href={`${EXPLORER}/tx/${c.txHash}`} target="_blank" rel="noreferrer">
                             Transaction
+                            <Icon name="out" />
                           </a>
                         )}
                       </li>

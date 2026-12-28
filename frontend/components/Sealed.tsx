@@ -3,6 +3,7 @@
 import { money } from "@/lib/format";
 import { curSign, toggleCurrency, useFx } from "@/lib/fx";
 import Decode from "./Decode";
+import Icon from "./Icon";
 
 /**
  * An encrypted amount. Sealed, it is dyed over with an adire pattern.
@@ -38,7 +39,10 @@ export default function Sealed({
       })}
     >
       <span className="dye" aria-hidden="true" />
-      <span className="lock" aria-hidden="true">{label}</span>
+      <span className="lock" aria-hidden="true">
+        <Icon name="lock" />
+        {label}
+      </span>
       <span className="val" aria-hidden={!open}>{open ? <Decode text={text} /> : `${curSign()}00,000`}</span>
     </span>
   );

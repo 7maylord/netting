@@ -105,9 +105,7 @@ export default function NewInvoice() {
             <Sealed value={null} size="big" />
             <div className="group">
               <div className="muted small">Only you and {debtor ? nameOf(debtor) : "the other firm"} see this</div>
-              <span className="mono" style={{ fontSize: "clamp(1.6rem,4vw,2.4rem)", letterSpacing: "-0.03em" }}>
-                {units && !amountErr ? money(units) : "—"}
-              </span>
+              <span className="figure big">{units && !amountErr ? money(units) : "—"}</span>
             </div>
           </div>
         </div>

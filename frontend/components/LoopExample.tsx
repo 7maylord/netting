@@ -96,7 +96,7 @@ export default function LoopExample() {
               <g key={i.from}>
                 <line {...{ x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 }} className={gone ? "gone" : ""} strokeWidth={gone ? 2 : 2 + Number((v * 10n) / (4n * M))} markerEnd={gone ? undefined : "url(#tip)"} />
                 <rect x={l.mx - 52} y={l.my - 17} width={104} height={34} rx={8} />
-                <text className="amount" x={l.mx} y={l.my + 6}>
+                <text className="amount" x={l.mx} y={l.my + 7}>
                   <Decode text={gone ? "Cleared" : money(v, true)} />
                 </text>
               </g>
@@ -111,12 +111,12 @@ export default function LoopExample() {
                 {name}
               </text>
               {f.y > 200 && (
-                <text className="sub" x={f.x} y={f.y + 74}>
+                <text className="sub" x={f.x} y={f.y + 78}>
                   {f.trade}
                 </text>
               )}
               {f.y < 200 && (
-                <text className="sub" x={f.x + 40} y={f.y + 6} style={{ textAnchor: "start" }}>
+                <text className="sub" x={f.x + 40} y={f.y + 7} style={{ textAnchor: "start" }}>
                   {f.trade}
                 </text>
               )}
