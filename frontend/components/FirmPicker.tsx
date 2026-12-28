@@ -23,18 +23,16 @@ export default function FirmPicker({ value, onChange, exclude = [], label }: { v
   const found = firms.filter((a) => nameOf(a).toLowerCase().includes(q) || a.toLowerCase().includes(q));
 
   return (
-    <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend className="hint" style={{ marginBottom: 8 }}>
-        {label}
-      </legend>
+    <fieldset className="field">
+      <legend>{label}</legend>
       {firms.length > 6 && (
-        <input className="input" type="search" placeholder="Search by name or wallet address" value={search} spellCheck={false} onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 10 }} aria-label="Search firms" />
+        <input className="input" type="search" placeholder="Search by name or wallet address" value={search} spellCheck={false} onChange={(e) => setSearch(e.target.value)} aria-label="Search firms" />
       )}
-      <div className="members" role="radiogroup" aria-label={label}>
+      <div className="chips" role="radiogroup" aria-label={label}>
         {found.slice(0, SHOWN).map((a) => {
           const on = same(a, value ?? "");
           return (
-            <button key={a} type="button" role="radio" aria-checked={on} className="member" style={on ? { background: "var(--cotton)", color: "var(--ink)" } : undefined} onClick={() => onChange(on ? null : a)}>
+            <button key={a} type="button" role="radio" aria-checked={on} className="chip" onClick={() => onChange(on ? null : a)}>
               <Bead address={a} size="s" />
               {nameOf(a)}
             </button>

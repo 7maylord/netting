@@ -39,9 +39,9 @@ export default function Veil() {
   const [seat, setSeat] = useState<Seat>("chidi");
   return (
     <div className="veil">
-      <div className="veil-tabs" role="group" aria-label="Choose who is looking">
+      <div className="chips" role="group" aria-label="Choose who is looking">
         {SEATS.map((s) => (
-          <button key={s.key} aria-pressed={seat === s.key} onClick={() => setSeat(s.key)}>
+          <button key={s.key} className="chip" aria-pressed={seat === s.key} onClick={() => setSeat(s.key)}>
             {s.label}
           </button>
         ))}

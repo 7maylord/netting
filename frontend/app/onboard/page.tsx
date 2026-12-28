@@ -53,14 +53,14 @@ export default function Onboard() {
         right={<span className="muted">{done} of 4 done</span>}
       />
       <div className="steps">
-        <article className={`stepcard ${steps[0] ? "done" : ""}`}>
+        <article className={`panel stepcard ${steps[0] ? "done" : ""}`}>
           <span className="knotnum">1</span>
+          <h3>{live ? "Sign in with Privy" : "Choose a demo firm"}</h3>
           <div className="body">
-            <h3>{live ? "Sign in with Privy" : "Choose a demo firm"}</h3>
             {live ? (
               me ? (
                 <>
-                  <p className="muted small" style={{ margin: 0 }}>
+                  <p className="muted small">
                     Signed in as <span className="mono">{short(me)}</span>
                     {wallet.label ? ` (${wallet.label})` : ""}.{" "}
                     {stage === "locked"
@@ -78,7 +78,7 @@ export default function Onboard() {
                 </>
               ) : (
                 <>
-                  <p className="muted small" style={{ margin: 0 }}>
+                  <p className="muted small">
                     Use your email or a wallet. If you have no wallet, one is made for you. Netting runs on BSC testnet and pays all network fees.
                   </p>
                   <div className="row">
@@ -91,7 +91,7 @@ export default function Onboard() {
               )
             ) : (
               <>
-                <p className="muted small" style={{ margin: 0 }}>
+                <p className="muted small">
                   Demo mode runs the contract rules in your browser with five firms from the Lagos story. Switch any time from the top right.
                 </p>
                 <div className="grid-3">
@@ -101,7 +101,6 @@ export default function Onboard() {
                       className="loop"
                       aria-pressed={me?.toLowerCase() === f.address}
                       onClick={() => setDemoMe(f.address as Address)}
-                      style={{ alignContent: "start" }}
                     >
                       <span className="who">
                         <Bead address={f.address} />
@@ -119,26 +118,26 @@ export default function Onboard() {
           </div>
         </article>
 
-        <article className={`stepcard ${steps[1] ? "done" : ""}`}>
+        <article className={`panel stepcard ${steps[1] ? "done" : ""}`}>
           <span className="knotnum">2</span>
+          <h3>{live && !ready ? "Open your account" : "Name your firm"}</h3>
           <div className="body">
-            <h3>{live && !ready ? "Open your account" : "Name your firm"}</h3>
-            <p className="muted small" style={{ margin: 0 }}>
+            <p className="muted small">
               {live && !ready && "Your wallet signs once more, to show that the account is yours. It moves no money. "}
               Every firm on Netting can see your name and that you have an account. Nobody sees who you trade with, or any amount.
             </p>
-            <div className="grid-2">
+            <div className="grid-3">
               <label className="field">
                 <span>Firm name</span>
-                <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Chidi Provisions" disabled={!steps[0]} />
+                <input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chidi Provisions" disabled={!steps[0]} />
               </label>
               <label className="field">
                 <span>Trade (optional)</span>
-                <input className="input" value={trade} maxLength={60} onChange={(e) => setTrade(e.target.value)} placeholder="Shop, Balogun market" disabled={!steps[0]} />
+                <input className="input" value={trade} maxLength={60} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Shop, Balogun market" disabled={!steps[0]} />
               </label>
             </div>
             <div className="row">
-              <button className="btn" disabled={!steps[0] || !snap.now || !name.trim()} onClick={() => void save()}>
+              <button className={`btn ${steps[1] ? "" : "red"}`} disabled={!steps[0] || !snap.now || !name.trim()} onClick={() => void save()}>
                 {ready ? "Save name" : "Open account"}
               </button>
               {saved && <span className="small muted">{saved}</span>}
@@ -146,26 +145,26 @@ export default function Onboard() {
           </div>
         </article>
 
-        <article className={`stepcard ${steps[2] ? "done" : ""}`}>
+        <article className={`panel stepcard ${steps[2] ? "done" : ""}`}>
           <span className="knotnum">3</span>
+          <h3>Decide on clearing</h3>
           <div className="body">
-            <h3>Decide on clearing</h3>
             <ClearingTerms />
             <ClearingSwitch />
           </div>
         </article>
 
-        <article className={`stepcard ${steps[3] ? "done" : ""}`}>
+        <article className={`panel stepcard ${steps[3] ? "done" : ""}`}>
           <span className="knotnum">4</span>
+          <h3>Get test {sym}</h3>
           <div className="body">
-            <h3>Get test {sym}</h3>
-            <p className="muted small" style={{ margin: 0 }}>
+            <p className="muted small">
               It goes straight into your account. Your balance is encrypted: only you can read it.
             </p>
             <div className="row">
               <Sealed value={balance} size="mid" />
               <button
-                className="btn"
+                className={`btn ${steps[3] ? "" : "red"}`}
                 disabled={!ready}
                 onClick={() =>
                   me &&
@@ -188,17 +187,18 @@ export default function Onboard() {
             </div>
           </div>
         </article>
+
+        {me && ready && (
+          <div className="row">
+            <Link className={`btn ${done === 4 ? "red" : ""}`} href="/ledger">
+              Open {nameOf(me)}&apos;s ledger
+            </Link>
+            <Link className="btn" href="/market">
+              Browse group buys
+            </Link>
+          </div>
+        )}
       </div>
-      {me && ready && (
-        <div className="row" style={{ marginTop: 28 }}>
-          <Link className="btn red" href="/ledger">
-            Open {nameOf(me)}&apos;s ledger
-          </Link>
-          <Link className="btn ghost" href="/market">
-            Browse group buys
-          </Link>
-        </div>
-      )}
     </>
   );
 }

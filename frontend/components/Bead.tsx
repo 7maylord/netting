@@ -21,7 +21,7 @@ export function initialsOf(name: string) {
 }
 
 /** A firm as a bead on the thread. */
-export function Bead({ address, size }: { address?: string; size?: "s" | "l" }) {
+export function Bead({ address, size }: { address?: string; size?: "s" }) {
   const { nameOf } = useNet();
   const name = nameOf(address);
   return (
@@ -31,7 +31,7 @@ export function Bead({ address, size }: { address?: string; size?: "s" | "l" }) 
   );
 }
 
-export function Who({ address, sub, size }: { address?: string; sub?: string; size?: "s" | "l" }) {
+export function Who({ address, sub, size }: { address?: string; sub?: string; size?: "s" }) {
   const { nameOf, firms, me } = useNet();
   const f = address ? firms[address.toLowerCase()] : undefined;
   const isMe = Boolean(me && address && me.toLowerCase() === address.toLowerCase());

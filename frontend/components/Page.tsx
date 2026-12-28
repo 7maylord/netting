@@ -8,11 +8,11 @@ import { useWallet } from "@/lib/wallet";
 export function PageHead({ title, lede, right }: { title: ReactNode; lede?: ReactNode; right?: ReactNode }) {
   return (
     <header className="page-head rise">
-      <div className="page-head-row">
+      <div>
         <h1>{title}</h1>
-        {right && <div className="row">{right}</div>}
+        {lede && <p className="lede">{lede}</p>}
       </div>
-      {lede && <p className="lede">{lede}</p>}
+      {right && <div className="row">{right}</div>}
     </header>
   );
 }
@@ -24,9 +24,8 @@ export function Choice({ on, set, title, children, disabled }: { on: boolean; se
       <span className="track">
         <span className="knob" />
       </span>
-      <span>
+      <span className="words">
         <b>{title}</b>
-        <br />
         <span className="small muted">{children}</span>
       </span>
     </button>
@@ -35,9 +34,9 @@ export function Choice({ on, set, title, children, disabled }: { on: boolean; se
 
 function Gate({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
-    <div className="panel" style={{ display: "grid", justifyItems: "center", gap: 14, textAlign: "center", padding: 40 }}>
+    <div className="panel gate">
       <h2>{title}</h2>
-      <p className="muted" style={{ maxWidth: "48ch", margin: 0 }}>
+      <p className="muted" style={{ maxWidth: "48ch" }}>
         {text}
       </p>
       {children}
@@ -88,13 +87,13 @@ export function NeedMe({ children, why }: { children: ReactNode; why: string }) 
     );
   }
   return (
-    <>
+    <div className="stack">
       {loadError && (
         <p className="err" role="status">
           This may be out of date. {loadError}
         </p>
       )}
       {children}
-    </>
+    </div>
   );
 }

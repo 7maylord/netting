@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { Bead, Who } from "@/components/Bead";
+import { Who } from "@/components/Bead";
 import { NeedMe, PageHead } from "@/components/Page";
 import Sealed from "@/components/Sealed";
 import { dateOf, fromUnits, money, relDays, short, sym, toUnits } from "@/lib/format";
@@ -71,9 +71,9 @@ function Settle() {
 
   return (
     <NeedMe why="pay what you owe">
-      <div className="grid-2" style={{ alignItems: "start" }}>
-        <section style={{ display: "grid", gap: 18 }}>
-          <div className="panel" style={{ display: "grid", gap: 12 }}>
+      <div className="grid-2">
+        <section className="stack">
+          <div className="panel">
             <h3>Your account</h3>
             <div className="row">
               <Sealed value={balance} size="big" />
@@ -85,7 +85,7 @@ function Settle() {
             </div>
             <div className="row">
               <button
-                className="btn ghost small"
+                className="btn"
                 disabled={busy}
                 onClick={() => onAccount(`Getting 1,000,000 test ${sym}`, (s) => engine!.faucet(me!, toUnits("1000000"), s)) /* the test token gives at most 1,000,000 a call */}
               >
@@ -94,13 +94,13 @@ function Settle() {
             </div>
             <label className="field">
               <span>Move money, in {sym}</span>
-              <input className="input" inputMode="decimal" placeholder="250,000" value={move} onChange={(e) => setMove(e.target.value)} />
+              <input className="input" inputMode="decimal" placeholder="e.g. 250,000" value={move} onChange={(e) => setMove(e.target.value)} aria-invalid={Boolean(move && !moving)} />
             </label>
             <div className="row">
-              <button className="btn ghost small" disabled={busy || !moving} onClick={() => onAccount("Taking money out", (s) => engine!.withdraw(me!, moving!, s))}>
+              <button className="btn" disabled={busy || !moving} onClick={() => onAccount("Taking money out", (s) => engine!.withdraw(me!, moving!, s))}>
                 Take out
               </button>
-              <button className="btn ghost small" disabled={busy || !moving} onClick={() => onAccount("Adding money from your wallet", (s) => engine!.deposit(me!, moving!, s))}>
+              <button className="btn" disabled={busy || !moving} onClick={() => onAccount("Adding money from your wallet", (s) => engine!.deposit(me!, moving!, s))}>
                 Add from my wallet
               </button>
             </div>
@@ -110,10 +110,10 @@ function Settle() {
             </span>
           </div>
 
-          <div className="panel" style={{ display: "grid", gap: 10 }}>
+          <div className="panel">
             <h3>What you owe ({payables.length})</h3>
             {payables.length === 0 && (
-              <p className="muted small" style={{ margin: 0 }}>
+              <p className="muted small">
                 Nothing to pay. <Link href="/ledger">See your ledger</Link>
               </p>
             )}
@@ -127,9 +127,9 @@ function Settle() {
                   setAmount("");
                 }}
               >
-                <span className="row" style={{ justifyContent: "space-between" }}>
+                <span className="row apart">
                   <Who address={i.creditor} size="s" />
-                  <Sealed value={amounts[i.id]?.outstanding} />
+                  <Sealed value={amounts[i.id]?.outstanding} format={(v) => money(v)} />
                 </span>
                 <span className="tiny muted">
                   #{i.id}, due {dateOf(i.dueDate)} ({relDays(i.dueDate, snap.now)})
@@ -140,15 +140,15 @@ function Settle() {
         </section>
 
         {inv && (
-          <section className="tag-card" aria-live="polite">
-            <span className="kicker">Pay invoice #{inv.id}</span>
+          <section className="panel tag-card" aria-live="polite">
+            <h3>Pay invoice #{inv.id}</h3>
             <div className="parties">
               <Who address={inv.debtor} />
               <span className="to">pays</span>
               <Who address={inv.creditor} />
             </div>
             <div className="figures">
-              <div>
+              <div className="group">
                 <div className="muted small">Still owed</div>
                 <div className="row">
                   <Sealed value={a?.outstanding} size="big" />
@@ -161,32 +161,29 @@ function Settle() {
               </div>
             </div>
             <label className="field">
-              <span className="muted">Amount to pay, in {sym}</span>
+              <span>Amount to pay, in {sym}</span>
               <input
                 className="input big"
-                style={{ background: "#fffaf0", color: "var(--ink)", borderColor: "rgba(14,19,48,0.2)" }}
                 inputMode="decimal"
-                placeholder={a ? fromUnits(a.outstanding).toLocaleString("en-US") : "1,500,000"}
+                placeholder={a ? `Up to ${fromUnits(a.outstanding).toLocaleString("en-US")}` : "e.g. 1,500,000"}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
+                aria-invalid={Boolean(amount && !units)}
               />
             </label>
             <div className="row">
               <button className="btn red" onClick={() => units && pay(units)} disabled={busy || !units || units <= 0n}>
                 Pay {units ? money(units) : ""}
               </button>
-              <button className="btn ghost" onClick={() => pay(ALL)} disabled={busy}>
+              <button className="btn" onClick={() => pay(ALL)} disabled={busy}>
                 Pay all that is left
               </button>
             </div>
-            <p className="small muted" style={{ margin: 0 }}>
+            <p className="small muted">
               The contract never takes more than is owed. If your account holds less than that, nothing moves and the invoice does not change. Everyone can
               see that this invoice was paid, not by whom or how much. The payment hides among the {crowd} firms whose balances it rewrites
-              {crowd < GROUP ? ", so it hides better as more firms join" : ""}.
+              {crowd < GROUP ? ", so it hides better as more firms join" : ""}. {nameOf(inv.creditor)} sees the new balance when they open the invoice.
             </p>
-            <div className="row tiny muted">
-              <Bead address={inv.creditor} size="s" /> {nameOf(inv.creditor)} sees the new balance when they open the invoice.
-            </div>
           </section>
         )}
       </div>

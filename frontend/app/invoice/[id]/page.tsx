@@ -64,35 +64,35 @@ export default function InvoicePage() {
         title={party ? `${nameOf(inv.debtor)} owes ${nameOf(inv.creditor)}` : inv.sharedBy ? `Invoice #${id}, shared by ${nameOf(inv.sharedBy)}` : `Invoice #${id}`}
       />
       <NeedMe why="see this invoice">
-        <div className="grid-2" style={{ alignItems: "start" }}>
-          <article className="tag-card">
-            <span className="kicker">
+        <div className="grid-2">
+          <article className="panel tag-card">
+            <h3>
               Invoice #{id} <span className={`pill ${st.toLowerCase()}`}>{st}</span>
-            </span>
+            </h3>
             <div className="parties">
               <Who address={inv.debtor} sub="owes" />
-              <svg viewBox="0 0 120 40" aria-hidden="true" style={{ width: "100%" }}>
+              <svg viewBox="0 0 120 40" aria-hidden="true">
                 <path d="M4 20 C40 2, 80 38, 112 20" fill="none" stroke="#D2452E" strokeWidth={a ? 2 + Number((a.outstanding * 6n) / (a.original || 1n)) : 4} strokeLinecap="round" />
                 <path d="M106 14 L116 20 L106 26" fill="none" stroke="#D2452E" strokeWidth="2.5" strokeLinecap="round" />
               </svg>
               <Who address={inv.creditor} sub="is owed" />
             </div>
             <div className="figures">
-              <div>
+              <div className="group">
                 <div className="muted small">Still owed</div>
                 <Sealed value={a?.outstanding} size="big" />
               </div>
-              <div>
+              <div className="group">
                 <div className="muted small">Billed</div>
                 <Sealed value={a?.original} size="mid" />
                 {paid !== null && paid > 0n && (
-                  <div className="small muted" style={{ marginTop: 6 }}>
+                  <div className="small muted">
                     Down by <Sealed value={paid} /> through payments and clearing
                   </div>
                 )}
               </div>
             </div>
-            <dl>
+            <dl className="facts">
               <div>
                 <dt>Due</dt>
                 <dd>
@@ -114,7 +114,7 @@ export default function InvoicePage() {
             </dl>
             <div className="row">
               {!a && (
-                <button className="btn red" onClick={unseal}>
+                <button className="btn" onClick={unseal}>
                   {party || inv.sharedBy ? "Show amounts" : "Try to show amounts"}
                 </button>
               )}
@@ -133,7 +133,7 @@ export default function InvoicePage() {
                   >
                     Accept
                   </button>
-                  <button className="btn ghost" onClick={() => engine && me && act(`Rejecting invoice #${id}`, (s) => engine.reject(me, id, s))}>
+                  <button className="btn" onClick={() => engine && me && act(`Rejecting invoice #${id}`, (s) => engine.reject(me, id, s))}>
                     Reject
                   </button>
                 </>
@@ -144,14 +144,14 @@ export default function InvoicePage() {
                 </Link>
               )}
               {isCreditor && inv.status === InvoiceStatus.Active && (
-                <button className="btn ghost" onClick={() => engine && me && act(`Closing invoice #${id}`, (s) => engine.close(me, id, s))}>
+                <button className="btn" onClick={() => engine && me && act(`Closing invoice #${id}`, (s) => engine.close(me, id, s))}>
                   Close as paid or forgiven
                 </button>
               )}
             </div>
           </article>
 
-          <div style={{ display: "grid", gap: 18 }}>
+          <div className="stack">
             {isDebtor && inv.status === InvoiceStatus.Proposed && (
               <div className="panel">
                 <Choice on={clears ?? clearing} set={setClears} title="Let loops go through it">
@@ -179,9 +179,9 @@ export default function InvoicePage() {
                 </p>
               )}
               {party && inv.status === InvoiceStatus.Active && (
-                <p className="small" style={{ marginBottom: 0 }}>
+                <p className="small">
                   {mayClear ? "Loops can go through this invoice. " : `No loop can touch this invoice, because ${inv.clears[inv.mine!] ? nameOf(partner) : "you"} ${inv.clears[inv.mine!] ? "keeps" : "keep"} clearing off. `}
-                  <Link href="/concord" className="linkish">
+                  <Link href="/concord">
                     Clearing
                   </Link>
                 </p>
@@ -189,15 +189,14 @@ export default function InvoicePage() {
             </div>
 
             {party && inv.viewers.length < 4 && (
-              <div className="panel" style={{ display: "grid", gap: 14 }}>
+              <div className="panel">
                 <h3>Share with a bank or an accountant</h3>
-                <p className="muted small" style={{ margin: 0 }}>
+                <p className="muted small">
                   They can read the amounts on this invoice, now and after every change. This cannot be taken back. They need a Netting account.
                 </p>
                 <FirmPicker label="Who may read it?" value={viewer} onChange={setViewer} exclude={[partner, ...inv.viewers]} />
                 <button
-                  className="btn ghost"
-                  style={{ justifySelf: "start" }}
+                  className="btn"
                   disabled={!viewer}
                   onClick={() =>
                     engine &&

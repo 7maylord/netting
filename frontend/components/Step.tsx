@@ -62,7 +62,7 @@ export default function Step({ art, title, text, href, go }: { art: keyof typeof
       </svg>
       <h3>{title}</h3>
       <p className="muted">{text}</p>
-      <Link className="linkish" href={href}>
+      <Link href={href}>
         {go}
       </Link>
     </li>

@@ -15,10 +15,11 @@ export default function InvoiceStrip({ inv, side }: { inv: Invoice; side: "recv"
   const pct = a && a.original > 0n ? Number((a.outstanding * 1000n) / a.original) / 10 : null;
   const st = STATUS_NAME[inv.status];
   const clears = snap.cycles.filter((c) => c.ids.includes(inv.id)).length;
+  // the whole row is one link, so the amount in it gets a `format`: that way it is not a button of its own
   return (
     <Link href={`/invoice/${inv.id}`} className="strip">
       <span className="mono tiny muted">#{inv.id}</span>
-      <div style={{ minWidth: 0, display: "grid", gap: 4 }}>
+      <div className="group">
         <Who address={other} size="s" />
         <div className="meta">
           <span className={`pill ${st.toLowerCase()}`}>{st}</span>
@@ -28,7 +29,7 @@ export default function InvoiceStrip({ inv, side }: { inv: Invoice; side: "recv"
         </div>
       </div>
       <div className="right">
-        <Sealed value={a?.outstanding} />
+        <Sealed value={a?.outstanding} format={(v) => money(v)} />
         <span className="tiny muted">{a ? `left of ${money(a.original, true)}` : "outstanding"}</span>
       </div>
       <div className="yarn" aria-hidden="true">

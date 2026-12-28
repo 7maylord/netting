@@ -38,7 +38,7 @@ export default function Home() {
   return (
     <>
       <section className="hero rise">
-        <div className="hero-copy">
+        <div className="copy">
           <h1>Clear invoices that cancel out, without showing <span className="dyed">your books</span></h1>
           <p className="lede">
             Netting is private trade financing for small firms. Buy stock together on supplier credit, clear debts that go in a circle, and pay what is
@@ -54,7 +54,7 @@ export default function Home() {
                 Open your ledger
               </Link>
             )}
-            <Link className="btn ghost" href="/privacy">
+            <Link className="btn" href="/privacy">
               See who can read what
             </Link>
           </div>
@@ -72,16 +72,16 @@ export default function Home() {
       </section>
 
       <section className="band split">
-        <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
+        <div className="copy">
           <h2>Who can read what</h2>
-          <p className="lede" style={{ margin: 0 }}>
+          <p className="lede">
             Choose a person to see the trade as they would. The contract adds, subtracts and compares amounts without decrypting them, using fully
             homomorphic encryption from Zama.
           </p>
-          <p className="muted" style={{ margin: 0, maxWidth: "60ch" }}>
+          <p className="muted" style={{ maxWidth: "60ch" }}>
             Who owes whom is hidden too. Everyone else sees an invoice between two wallets, and nothing on the chain says whose they are.
           </p>
-          <Link className="linkish" href="/privacy">
+          <Link href="/privacy">
             Read the full privacy table
           </Link>
         </div>

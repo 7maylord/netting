@@ -39,13 +39,13 @@ export default function TopBar() {
           <span>{live ? "BSC testnet" : "Demo"}</span>
         </span>
         <button
-          className="mode"
+          className="chip"
           onClick={toggleCurrency}
           disabled={!rate}
           aria-label={rate ? `Amounts in ${fx.shown === "USD" ? "USDC" : "naira"}. Switch currency.` : "Live USDC to naira rate unavailable"}
           title={rate ? `1 USDC ≈ ₦${rate.toLocaleString("en-NG", { maximumFractionDigits: 2 })} · CoinGecko${fx.at ? `, ${new Date(fx.at * 1000).toLocaleTimeString()}` : ""}` : "No live rate right now"}
         >
-          <span>{rate ? (fx.shown === "USD" ? "USDC" : "NGN") : "No rate"}</span>
+          {rate ? (fx.shown === "USD" ? "USDC" : "NGN") : "No rate"}
         </button>
         <Identity />
       </div>

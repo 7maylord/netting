@@ -33,7 +33,6 @@ export default function Sealed({
         role: "button",
         tabIndex: 0,
         title: `Show in ${other}`,
-        style: { cursor: "pointer" },
         onClick: toggleCurrency,
         onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggleCurrency()),
       })}

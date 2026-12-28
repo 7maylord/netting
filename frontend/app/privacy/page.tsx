@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHead } from "@/components/Page";
 import Veil from "@/components/Veil";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -24,17 +25,13 @@ const ROWS = [
 export default function Privacy() {
   return (
     <>
-      <header className="page-head rise">
-        <h1>Who can read what</h1>
-        <p className="lede">
-          Netting uses fully homomorphic encryption (FHE) from Zama. The contract adds, subtracts, takes the minimum and compares encrypted numbers
-          without ever decrypting them. Each encrypted value has an access list on chain. Your browser decrypts only values whose list includes one of
-          your wallets.
-        </p>
-      </header>
+      <PageHead
+        title="Who can read what"
+        lede="Netting uses fully homomorphic encryption (FHE) from Zama. The contract adds, subtracts, takes the minimum and compares encrypted numbers without ever decrypting them. Each encrypted value has an access list on chain. Your browser decrypts only values whose list includes one of your wallets."
+      />
 
-      <div className="grid-2" style={{ alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 18 }}>
+      <div className="grid-2">
+        <div className="stack">
           <div className="panel">
             <Veil />
           </div>
@@ -70,14 +67,14 @@ export default function Privacy() {
         </div>
         <div className="panel">
           <h3>The full table</h3>
-          <div className="veil-table" style={{ marginTop: 12 }}>
+          <div className="veil-table">
             {ROWS.map(([what, how, who]) => (
               <div className="veil-row" key={what}>
                 <div>
                   <div>{what}</div>
                   <div className="note">{who}</div>
                 </div>
-                <span className={`pill ${how === "Public" ? "" : "active"}`} style={{ justifySelf: "start" }}>{how}</span>
+                <span className={`pill ${how === "Public" ? "" : "secret"}`}>{how}</span>
               </div>
             ))}
           </div>

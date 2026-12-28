@@ -38,35 +38,35 @@ export default function Concord() {
       />
       <NeedMe why="clear your debts">
         <div className="concord">
-          <div className="panel" style={{ padding: "clamp(10px,2vw,22px)" }}>
+          <div className="panel">
             <LoopGraph />
           </div>
-          <aside style={{ display: "grid", gap: 18 }}>
-            <div className="panel" style={{ display: "grid", gap: 14 }}>
+          <aside className="stack">
+            <div className="panel">
               <ClearingSwitch />
               <ClearingTerms />
             </div>
 
-            <div className="panel" style={{ display: "grid", gap: 12 }}>
+            <div className="panel">
               <h3>Find loops</h3>
-              <p className="muted small" style={{ margin: 0 }}>
+              <p className="muted small">
                 The bot looks every time an invoice is accepted, so you do not have to do anything. You can also ask it to look now.
               </p>
-              <button className="btn red" style={{ justifySelf: "start" }} onClick={check} disabled={activity?.state === "run"}>
+              <button className="btn red" onClick={check} disabled={activity?.state === "run"}>
                 Check for loops now
               </button>
               {found !== null && (
-                <p className="small" role="status" style={{ margin: 0 }}>
+                <p className="small" role="status">
                   {found ? `Cleared ${found} loop${found === 1 ? "" : "s"}. ` : "There is no loop to clear now. "}
                   {!found && "A loop needs open invoices that go round, with clearing on at both sides of each one."}
                 </p>
               )}
             </div>
 
-            <div className="panel" style={{ display: "grid", gap: 12 }}>
+            <div className="panel">
               <h3>Loops you were in ({loops.length})</h3>
               {loops.length === 0 ? (
-                <p className="muted small" style={{ margin: 0 }}>
+                <p className="muted small">
                   None of your invoices has been in a loop yet.
                 </p>
               ) : (
@@ -92,7 +92,7 @@ export default function Concord() {
                             .map((id, n) => (
                               <span key={id}>
                                 {n > 0 && " and "}
-                                <Link className="linkish" href={`/invoice/${id}`}>
+                                <Link href={`/invoice/${id}`}>
                                   #{id}
                                 </Link>
                               </span>
@@ -102,7 +102,7 @@ export default function Concord() {
                           {c.ids.length} firms{c.at ? `, ${dateOf(c.at)}` : ""}
                         </span>
                         {c.txHash && (
-                          <a className="linkish tiny" href={`${EXPLORER}/tx/${c.txHash}`} target="_blank" rel="noreferrer">
+                          <a className="tiny" href={`${EXPLORER}/tx/${c.txHash}`} target="_blank" rel="noreferrer">
                             Transaction
                           </a>
                         )}

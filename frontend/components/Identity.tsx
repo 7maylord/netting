@@ -30,7 +30,7 @@ export default function Identity() {
 
   if (live && !me) {
     return (
-      <button className="btn red small" onClick={() => void wallet.connect()} disabled={wallet.connecting || !wallet.ready}>
+      <button className="btn" onClick={() => void wallet.connect()} disabled={wallet.connecting || !wallet.ready}>
         {wallet.connecting ? "Signing in…" : "Sign in"}
       </button>
     );
@@ -38,7 +38,7 @@ export default function Identity() {
 
   return (
     <div className="ident" ref={box}>
-      <button className="ident-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button className="chip ident-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Bead address={me ?? undefined} size="s" />
         <b>{me ? nameOf(me) : "Choose a firm"}</b>
       </button>

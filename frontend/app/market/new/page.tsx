@@ -65,58 +65,62 @@ export default function NewPool() {
         lede="Set up to three public price tiers. Shops join with private order sizes. Only you can see who they are, and you see each order only if the pool reaches a tier."
       />
       <NeedMe why="open a pool">
-        <div className="grid-2" style={{ alignItems: "start" }}>
-          <div className="panel" style={{ display: "grid", gap: 18 }}>
+        <div className="grid-2">
+          <div className="panel">
             <label className="field">
               <span>Product</span>
-              <input className="input" value={product} onChange={(e) => setProduct(e.target.value)} placeholder="Long-grain parboiled rice" maxLength={80} />
+              <input className="input" value={product} onChange={(e) => setProduct(e.target.value)} placeholder="e.g. Long-grain parboiled rice" maxLength={80} />
             </label>
-            <div className="grid-2">
+            <div className="grid-3">
               <label className="field">
                 <span>Unit</span>
-                <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="50 kg bag" maxLength={30} />
+                <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="e.g. 50 kg bag" maxLength={30} />
               </label>
               <label className="field">
                 <span>Note for buyers (optional)</span>
-                <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Delivery by Musa Haulage" maxLength={140} />
+                <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Free delivery" maxLength={140} />
               </label>
             </div>
-            <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend className="hint" style={{ marginBottom: 8 }}>
-                Price tiers (public)
-              </legend>
-              {rows.map((r, i) => (
-                <div key={i} className="row" style={{ flexWrap: "nowrap" }}>
-                  <input
-                    className="input"
-                    inputMode="numeric"
-                    aria-label={`Tier ${i + 1} minimum units`}
-                    value={r.qty}
-                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)))}
-                    placeholder="min units"
-                  />
-                  <input
-                    className="input"
-                    inputMode="decimal"
-                    aria-label={`Tier ${i + 1} unit price in ${sym}`}
-                    value={r.price}
-                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))}
-                    placeholder={`${sym} per unit`}
-                  />
-                  {rows.length > 1 && (
-                    <button className="btn ghost small" type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove tier ${i + 1}`}>
-                      ×
-                    </button>
-                  )}
+            <fieldset className="field">
+              <legend>Price tiers (public)</legend>
+              <div className="tiers">
+                <div aria-hidden="true">
+                  <span>From how many</span>
+                  <span>Price each, in {sym}</span>
                 </div>
-              ))}
+                {rows.map((r, i) => (
+                  <div key={i}>
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      aria-label={`Tier ${i + 1} minimum units`}
+                      value={r.qty}
+                      onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, qty: e.target.value.replace(/\D/g, "") } : x)))}
+                      placeholder="e.g. 2000"
+                    />
+                    <input
+                      className="input"
+                      inputMode="decimal"
+                      aria-label={`Tier ${i + 1} unit price in ${sym}`}
+                      value={r.price}
+                      onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))}
+                      placeholder="e.g. 9200"
+                    />
+                    {rows.length > 1 && (
+                      <button className="btn" type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove tier ${i + 1}`}>
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
               {rows.length < 3 && (
-                <button className="linkish" type="button" style={{ justifySelf: "start", marginTop: 6 }} onClick={() => setRows([...rows, { qty: "", price: "" }])}>
+                <button className="linkish" type="button" onClick={() => setRows([...rows, { qty: "", price: "" }])}>
                   Add a tier
                 </button>
               )}
             </fieldset>
-            <div className="grid-2">
+            <div className="grid-3">
               <label className="field">
                 <span>Open for (days)</span>
                 <input className="input" inputMode="decimal" value={days} onChange={(e) => setDays(e.target.value)} />
@@ -129,15 +133,16 @@ export default function NewPool() {
             <Choice on={clears ?? clearing} set={setClears} title="Let loops go through its invoices">
               What your buyers owe you can then be cleared against what you owe.
             </Choice>
-            {problems.length > 0 && <p className="err">{problems[0]}</p>}
-            <button className="btn red" style={{ justifySelf: "start" }} onClick={open} disabled={busy || problems.length > 0}>
-              {busy ? "Opening…" : "Open the pool"}
-            </button>
+            <div className="row">
+              <button className="btn red" onClick={open} disabled={busy || problems.length > 0}>
+                {busy ? "Opening…" : "Open the pool"}
+              </button>
+              {problems.length > 0 && <span className="small muted">{problems[0]}</span>}
+            </div>
           </div>
           <div className="panel">
-            <span className="kicker">Preview</span>
-            <h3 style={{ marginTop: 10 }}>{product || "Your product"}</h3>
-            <div className="ladder" style={{ marginTop: 14 }}>
+            <h3>Preview: {product || "your product"}</h3>
+            <div className="ladder">
               {parsed.map((t, i) =>
                 t ? (
                   <div className="rung" key={i}>
@@ -152,7 +157,7 @@ export default function NewPool() {
                 ) : null,
               )}
             </div>
-            <p className="small muted" style={{ marginTop: 16 }}>
+            <p className="small muted">
               Buyers pay {c || 0} days after the pool closes. If no tier is reached, the pool fails and nobody owes anything.
             </p>
           </div>

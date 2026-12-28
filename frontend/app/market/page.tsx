@@ -11,7 +11,7 @@ import { MemberState, POOL_STATE_NAME, PoolState } from "@/lib/types";
 const FILTERS = ["Open", "Closing", "Done", "All"] as const;
 
 export default function Market() {
-  const { snap, poolMeta, me } = useNet();
+  const { snap, poolMeta, me, stage } = useNet();
   const [f, setF] = useState<(typeof FILTERS)[number]>("Open");
 
   const pools = useMemo(
@@ -33,15 +33,17 @@ export default function Market() {
         title="Market"
         lede="Suppliers sell at public price tiers. Shops join with a private order size. Only the tier reached becomes public, never the total, and each order becomes an encrypted invoice."
         right={
-          <Link className="btn red" href="/market/new">
-            Open a pool
-          </Link>
+          stage === "ready" && (
+            <Link className="btn red" href="/market/new">
+              Open a pool
+            </Link>
+          )
         }
       />
       <NeedMe why="see the market">
-        <div className="tabs" role="group" aria-label="Filter pools" style={{ marginBottom: 18 }}>
+        <div className="chips" role="group" aria-label="Filter pools">
           {FILTERS.map((x) => (
-            <button key={x} aria-pressed={f === x} onClick={() => setF(x)}>
+            <button key={x} className="chip" aria-pressed={f === x} onClick={() => setF(x)}>
               {x}
             </button>
           ))}
@@ -58,21 +60,19 @@ export default function Market() {
               return (
                 <Link key={p.id} href={`/market/${p.id}`} className="panel bale">
                   <div className="top">
-                    <div style={{ display: "grid", gap: 4 }}>
+                    <div className="group">
                       <span className="tiny muted">Pool #{p.id}</span>
                       <h3>{meta?.product ?? `Pool #${p.id}`}</h3>
                       {meta?.unit && <span className="small muted">priced per {meta.unit}</span>}
                     </div>
-                    <span className={`pill ${p.state === PoolState.Succeeded ? "ok" : p.state === PoolState.Failed ? "failed" : p.state === PoolState.Open ? "active" : "proposed"}`}>
-                      {st}
-                    </span>
+                    <span className={`pill ${st.toLowerCase()}`}>{st}</span>
                   </div>
                   <Who address={p.supplier} sub="supplier" size="s" />
                   <Ladder pool={p} unit={meta?.unit ?? "unit"} />
-                  <div className="row" style={{ justifyContent: "space-between" }}>
+                  <div className="row apart">
                     <span className="fog">Total is private</span>
                     <span className="small muted">
-                      {p.activeMembers} {p.activeMembers === 1 ? "member" : "members"}
+                      {p.activeMembers} {p.activeMembers === 1 ? "buyer" : "buyers"}
                       {mine ? ", including you" : ""},{" "}
                       <span className="clock">{p.state === PoolState.Open ? (left ? `closes in ${left}` : "deadline passed") : st.toLowerCase()}</span>
                     </span>

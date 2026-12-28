@@ -85,31 +85,33 @@ export default function PoolPage() {
     <>
       <PageHead
         title={meta?.product ?? `Pool #${id}`}
-        right={<span className="pill">{POOL_STATE_NAME[pool.state]}</span>}
         lede={meta?.note}
       />
       <NeedMe why="join this pool">
-        <div className="grid-2" style={{ alignItems: "start" }}>
-          <section className="panel" style={{ display: "grid", gap: 18 }}>
-            <div className="row" style={{ justifyContent: "space-between" }}>
+        <div className="grid-2">
+          <section className="panel">
+            <h3>
+              Pool #{id} <span className={`pill ${POOL_STATE_NAME[pool.state].toLowerCase()}`}>{POOL_STATE_NAME[pool.state]}</span>
+            </h3>
+            <div className="row apart">
               <Who address={pool.supplier} sub="supplier" />
               <span className="clock small muted">
                 {pool.state === PoolState.Open ? (left ? `closes in ${left}` : "deadline passed") : `closed ${dateOf(pool.deadline)}`}
               </span>
             </div>
             <Ladder pool={pool} unit={unit} />
-            <div className="row" style={{ justifyContent: "space-between" }}>
+            <div className="row apart">
               <span className="fog">Nobody can read the pool total, not even the supplier</span>
               {pool.state === PoolState.Succeeded && <span className="pill ok">Tier {pool.tierReached} reached</span>}
               {pool.state === PoolState.Failed && <span className="pill failed">No tier reached</span>}
             </div>
-            <div>
-              <div className="hint" style={{ marginBottom: 8 }}>
+            <div className="group">
+              <div className="small muted">
                 {pool.activeMembers} {pool.activeMembers === 1 ? "buyer" : "buyers"}
                 {isMember ? ", including you" : ""}. {isSupplier ? "Only you can see who they are." : "Only the supplier can see who they are."}
               </div>
               {isSupplier && (
-                <div className="members">
+                <div className="chips">
                   {pool.members.map((m) => {
                     const st = pool.memberState[m.toLowerCase()];
                     const o = orders[`${id}:${m.toLowerCase()}`];
@@ -124,12 +126,12 @@ export default function PoolPage() {
                 </div>
               )}
             </div>
-            <p className="small muted" style={{ margin: 0 }}>
+            <p className="small muted">
               Buyers pay {pool.creditDays} days after close, by {dateOf(due)}. Each order becomes an invoice for order × tier price, already accepted.
             </p>
           </section>
 
-          <section style={{ display: "grid", gap: 18 }}>
+          <section className="stack">
             {isSupplier ? (
               <div className="panel">
                 <h3>This is your pool</h3>
@@ -138,13 +140,13 @@ export default function PoolPage() {
                   must deliver it. Nobody can read the total, not even you.
                 </p>
                 {Object.keys(pool.invoiceOf).length > 0 && (
-                  <button className="btn ghost" onClick={unsealOrders}>
+                  <button className="btn" onClick={unsealOrders}>
                     Show your buyers&apos; orders
                   </button>
                 )}
               </div>
             ) : pool.state === PoolState.Open && beforeDeadline ? (
-              <div className="panel" style={{ display: "grid", gap: 14 }}>
+              <div className="panel">
                 <h3>{isMember ? "Your order" : "Join this pool"}</h3>
                 {isMember && (
                   <div className="row">
@@ -158,10 +160,10 @@ export default function PoolPage() {
                 )}
                 <label className="field">
                   <span>{isMember ? "Change it to" : `How many ${unit}s?`}</span>
-                  <input className="input big" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} placeholder="400" />
+                  <input className="input big" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} placeholder="e.g. 400" />
                 </label>
                 {qOk && (
-                  <div className="small muted" style={{ display: "grid", gap: 2 }}>
+                  <div className="small muted group">
                     <span>Only your browser knows this number. If the pool reaches a tier you would owe:</span>
                     {pool.tiers.map((t, i) => (
                       <span key={i} className="mono">
@@ -200,15 +202,15 @@ export default function PoolPage() {
                     {isMember ? "Change my order" : "Join the pool"}
                   </button>
                   {isMember && (
-                    <button className="btn ghost" onClick={() => engine && me && act("Cancelling your order", (s) => engine.cancelOrder(me, id, s))}>
+                    <button className="btn" onClick={() => engine && me && act("Cancelling your order", (s) => engine.cancelOrder(me, id, s))}>
                       Cancel my order
                     </button>
                   )}
+                  {!qOk && <span className="small muted">{isMember ? "Enter the new number." : "Enter how many."}</span>}
                 </div>
                 {!live && (
                   <button
                     className="linkish small"
-                    style={{ justifySelf: "start" }}
                     onClick={async () => {
                       await engine?.advance?.(pool.deadline - snap.now + 60);
                       await refresh();
@@ -249,7 +251,7 @@ export default function PoolPage() {
               <div className="panel">
                 <h3>Turn orders into invoices</h3>
                 <p className="muted small">
-                  {toInvoice} {toInvoice === 1 ? "member is" : "members are"} left. Each gets an accepted invoice to {nameOf(pool.supplier)} for their order ×
+                  {toInvoice} {toInvoice === 1 ? "buyer is" : "buyers are"} left. Each gets an accepted invoice to {nameOf(pool.supplier)} for their order ×
                   the tier {pool.tierReached} price. Anyone can run this.
                 </p>
                 <button
@@ -272,7 +274,7 @@ export default function PoolPage() {
               <div className="panel">
                 <h3>Your invoice is ready</h3>
                 <p className="muted small">You owe {nameOf(pool.supplier)} for your order at the tier price. Only the two of you can read the amount.</p>
-                <Link className="btn" href={`/invoice/${myInvoice}`}>
+                <Link className="btn red" href={`/invoice/${myInvoice}`}>
                   Open invoice #{myInvoice}
                 </Link>
               </div>

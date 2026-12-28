@@ -9,7 +9,7 @@ cp .env.example .env.local   # fill in what you have
 pnpm dev                     # http://localhost:3000
 ```
 
-Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`. The tests and scripts need Node 22.18 or later.
+Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`. The tests and scripts need Node 22.18 or later. The tests also check the design rules at the top of [globals.css](app/globals.css): shared spaces and corners, and words and edges that can be seen.
 
 ## Clearing bot
 

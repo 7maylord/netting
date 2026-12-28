@@ -76,11 +76,11 @@ export default function LoopExample() {
   return (
     <div className="example panel">
       <div className="example-graph">
-        <div className="tabs" role="group" aria-label="Show the example">
-          <button aria-pressed={!after} onClick={() => show(false)}>
+        <div className="chips" role="group" aria-label="Show the example">
+          <button className="chip" aria-pressed={!after} onClick={() => show(false)}>
             Before clearing
           </button>
-          <button aria-pressed={after} onClick={() => show(true)}>
+          <button className="chip" aria-pressed={after} onClick={() => show(true)}>
             After clearing
           </button>
         </div>

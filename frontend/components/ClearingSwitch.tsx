@@ -34,7 +34,7 @@ export default function ClearingSwitch() {
 /** What the firm agrees to with that switch. Shown wherever it can be turned on. */
 export function ClearingTerms() {
   return (
-    <p className="muted small" style={{ margin: 0 }}>
+    <p className="muted small">
       You owe Ada, Ada owes Musa, Musa owes you: the smallest of the three amounts comes off all of them. What you owe and what you are owed go down by
       the same amount, so you lose nothing. Each firm in a loop learns that one amount, which is all that was left on the smallest invoice. In a loop of
       three, you can also tell that your two partners trade with each other, and so can they.

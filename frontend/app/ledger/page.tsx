@@ -49,7 +49,7 @@ export default function LedgerPage() {
         right={
           stage === "ready" && (
             <>
-              <button className="btn ghost" onClick={unsealAll} disabled={!sealedLeft}>
+              <button className="btn" onClick={unsealAll} disabled={!sealedLeft}>
                 {sealedLeft ? "Show amounts" : "Amounts shown"}
               </button>
               <Link className="btn red" href="/invoice/new">
@@ -61,11 +61,11 @@ export default function LedgerPage() {
       />
       <NeedMe why="open your ledger">
         {toAccept.length > 0 && (
-          <div className="panel" style={{ marginBottom: 20, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+          <div className="panel notice">
             <span>
               <b>{toAccept.length}</b> new {toAccept.length === 1 ? "invoice waits" : "invoices wait"} for you to accept or reject.
             </span>
-            <Link className="btn small" href={`/invoice/${toAccept[0].id}`}>
+            <Link className="btn" href={`/invoice/${toAccept[0].id}`}>
               Review #{toAccept[0].id}
             </Link>
           </div>
@@ -91,10 +91,10 @@ export default function LedgerPage() {
           </div>
         </dl>
         <div className="janus-switch" role="group" aria-label="Which invoices">
-          <button aria-pressed={face === "recv"} onClick={() => setFace("recv")}>
+          <button className="chip" aria-pressed={face === "recv"} onClick={() => setFace("recv")}>
             Owed to you ({recv.length})
           </button>
-          <button aria-pressed={face === "pay"} onClick={() => setFace("pay")}>
+          <button className="chip" aria-pressed={face === "pay"} onClick={() => setFace("pay")}>
             You owe ({pay.length})
           </button>
         </div>
@@ -113,12 +113,12 @@ export default function LedgerPage() {
           </section>
         </div>
         {shared.length > 0 && (
-          <div className="panel" style={{ marginTop: 20 }}>
+          <div className="panel">
             <h3>Shared with you</h3>
             <ul className="history">
               {shared.map((i) => (
                 <li key={i.id}>
-                  <Link className="linkish" href={`/invoice/${i.id}`}>
+                  <Link href={`/invoice/${i.id}`}>
                     Invoice #{i.id}
                   </Link>
                   <span className="muted">by {nameOf(i.sharedBy)}</span>
