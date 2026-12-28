@@ -4,7 +4,7 @@
  * App state: the engine (Demo or Live), who "I" am, the public snapshot, the amounts I have
  * decrypted this session, the firm directory, and a runner that shows each step of an action.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Address } from "viem";
 import { ADDR, LIVE } from "./env";
 import { DEMO_FIRMS, DEMO_POOL_META, CHIDI } from "./engine/demo";
@@ -124,7 +124,7 @@ export function NetProvider({ children }: { children: ReactNode }) {
     (async () => {
       const e = LIVE ? new (await import("./engine/live")).LiveEngine(keys) : new (await import("./engine/sim")).SimEngine();
       if (off) return;
-      reads.from(e);
+      reads.from(null); // whatever is still on its way was read with other keys
       setEngine(e);
       setSnap(EMPTY); // what the last engine read was for other keys
       setLoading(true);
@@ -135,12 +135,16 @@ export function NetProvider({ children }: { children: ReactNode }) {
     };
   }, [keys, reads]);
 
+  // before the new firm is on screen, so that nothing of the last one can come in between
+  useLayoutEffect(() => reads.from(engine && { engine, me }), [engine, me, reads]);
+
   const shownBalance = useRef<Reading | null>(null);
   useEffect(() => void (shownBalance.current = balance), [balance]);
 
   const refresh = useCallback(async () => {
-    if (!engine) return;
-    const current = reads.ask(engine);
+    const read = reads.ask();
+    if (!read) return;
+    const { engine, me, current } = read;
     try {
       const s = await engine.snapshot(me);
       if (!current()) return;
@@ -149,14 +153,15 @@ export function NetProvider({ children }: { children: ReactNode }) {
       setLoadError(null);
       // Any payment in the group gives every balance a new ciphertext, so a shown balance is read again.
       if (me && shownBalance.current && shownBalance.current.handle !== s.balance) {
-        engine.revealBalance(me).then(setBalance, () => setBalance(null));
+        const show = (b: Reading | null) => reads.isNow(me) && setBalance(b);
+        engine.revealBalance(me).then(show, () => show(null));
       }
     } catch (e) {
       if (current()) setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       if (current()) setLoading(false);
     }
-  }, [engine, me, reads]);
+  }, [reads]);
 
   useEffect(() => {
     // the chain (or the demo store) is the external system; refresh sets state after an await
@@ -165,7 +170,7 @@ export function NetProvider({ children }: { children: ReactNode }) {
     if (!engine || !LIVE) return;
     const t = setInterval(() => void refresh(), 15_000);
     return () => clearInterval(t);
-  }, [engine, refresh]);
+  }, [engine, me, refresh]);
 
   // a new "me" never sees the last one's decrypted values (reset during render, not in an effect)
   const [seenMe, setSeenMe] = useState<Address | null>(me);
@@ -270,12 +275,16 @@ export function NetProvider({ children }: { children: ReactNode }) {
     [postAuthed],
   );
 
-  const remember: NetCtx["remember"] = useCallback((p) => {
-    if (p.amounts) setAmounts((c) => ({ ...c, ...p.amounts }));
-    if (p.taken) setTaken((c) => ({ ...c, ...p.taken }));
-    if (p.balance !== undefined) setBalance(p.balance);
-    if (p.orders) setOrders((c) => ({ ...c, ...p.orders }));
-  }, []);
+  const remember: NetCtx["remember"] = useCallback(
+    (p) => {
+      if (!reads.isNow(me)) return; // the firm was switched while this was decrypted
+      if (p.amounts) setAmounts((c) => ({ ...c, ...p.amounts }));
+      if (p.taken) setTaken((c) => ({ ...c, ...p.taken }));
+      if (p.balance !== undefined) setBalance(p.balance);
+      if (p.orders) setOrders((c) => ({ ...c, ...p.orders }));
+    },
+    [me, reads],
+  );
 
   const running = useRef(false);
   const run = useCallback(async <T,>(label: string, fn: (step: Step) => Promise<T>) => {

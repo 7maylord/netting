@@ -38,23 +38,31 @@ export function stillCurrent(read: Record<number, Amounts>, invoices: Pick<Invoi
 }
 
 /**
- * Reads can overtake each other on the way. `ask` returns a check for when the answer is there: may it be shown?
- * Not if it was read by another source than the one of now (each firm's keys have their own), and not after the
- * answer to a later question.
+ * Reads can overtake each other on the way, and the firm can be switched meanwhile. `ask` says for whom to read, which
+ * is always the firm of now and never the one that began the action, and gives a check for when the answer is there: may
+ * it be shown? Not if another firm is looking by then, or the same one with other keys (they have their own engine),
+ * and not after the answer to a later question.
  */
-export function inOrder<S>() {
-  let source: S | null = null;
+export function inOrder<E>() {
+  type View = { engine: E; me: Address | null };
+  let now: View | null = null;
   let asked = 0;
   let shown = 0;
   return {
-    from: (s: S) => void (source = s),
-    ask(s: S) {
+    /** Who is looking from now on. Null while there is no engine for them yet. */
+    from: (view: View | null) => void (now = view),
+    /** Is this firm still looking? If not, nothing that was decrypted for it may be kept. */
+    isNow: (me: Address | null) => now?.me === me,
+    ask() {
+      const view = now;
+      if (!view) return null;
       const n = ++asked;
-      return () => {
-        if (s !== source || n < shown) return false;
+      const current = () => {
+        if (view !== now || n < shown) return false;
         shown = n;
         return true;
       };
+      return { ...view, current };
     },
   };
 }

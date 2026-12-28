@@ -80,30 +80,44 @@ test("a firm or a pool that appears later needs a look at the names", () => {
 // When the first answer came last, the ledger of a firm with invoices said "No firm owes you yet".
 test("what was read with the keys of before is never shown, even when it comes last", () => {
   const reads = inOrder();
-  reads.from("no keys");
-  const before = reads.ask("no keys");
-  reads.from("Ada's keys");
-  const now = reads.ask("Ada's keys");
-  assert.equal(now(), true);
-  assert.equal(before(), false);
-  // an action that began before the keys changed still reads with the old ones when it is done
-  assert.equal(reads.ask("no keys")(), false);
+  reads.from({ engine: "no keys", me: "Ada" });
+  const before = reads.ask();
+  reads.from(null); // Ada's keys are there, the engine for them is not yet
+  assert.equal(before.current(), false);
+  assert.equal(reads.ask(), null);
+  reads.from({ engine: "Ada's keys", me: "Ada" });
+  const now = reads.ask();
+  assert.equal(now.current(), true);
+  assert.equal(before.current(), false);
+});
+
+// The demo has one engine for all firms. After "Accept" and a quick switch, the next firm was shown the ledger of the
+// one before, its balance, and even the size of its order, which a supplier must not see.
+test("an action that ends after the firm was switched reads for the firm of now, and nothing it decrypted is kept", () => {
+  const reads = inOrder();
+  reads.from({ engine: "demo", me: "Chidi" });
+  const before = reads.ask();
+  reads.from({ engine: "demo", me: "Bayo" });
+  assert.equal(before.current(), false);
+  assert.equal(reads.ask().me, "Bayo"); // so Bayo sees what Chidi's action changed
+  assert.equal(reads.isNow("Chidi"), false);
+  assert.equal(reads.isNow("Bayo"), true);
 });
 
 // The read of every 15 seconds can start just before a payment and answer just after it. The payment would seem undone.
 test("an answer is not shown after the answer to a later question", () => {
   const reads = inOrder();
-  reads.from("Ada's keys");
-  const [early, late] = [reads.ask("Ada's keys"), reads.ask("Ada's keys")];
-  assert.equal(late(), true);
-  assert.equal(early(), false);
-  assert.equal(late(), true); // still the newest one
+  reads.from({ engine: "Ada's keys", me: "Ada" });
+  const [early, late] = [reads.ask(), reads.ask()];
+  assert.equal(late.current(), true);
+  assert.equal(early.current(), false);
+  assert.equal(late.current(), true); // still the newest one
 });
 
 test("an answer is shown although a later question is on its way: a slow connection must not leave the page empty", () => {
   const reads = inOrder();
-  reads.from("Ada's keys");
-  const [early, late] = [reads.ask("Ada's keys"), reads.ask("Ada's keys")];
-  assert.equal(early(), true);
-  assert.equal(late(), true);
+  reads.from({ engine: "Ada's keys", me: "Ada" });
+  const [early, late] = [reads.ask(), reads.ask()];
+  assert.equal(early.current(), true);
+  assert.equal(late.current(), true);
 });
