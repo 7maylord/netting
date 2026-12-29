@@ -91,7 +91,7 @@ export default function LoopExample() {
           return (
             <g key={i.from}>
               <line {...{ x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 }} className={gone ? "gone" : ""} strokeWidth={gone ? 2 : 2 + Number((v * 10n) / DEBTS[0].owed)} markerEnd={gone ? undefined : "url(#tip)"} />
-              <rect className="plate" x={l.mx - 52} y={l.my - 17} width={104} height={34} rx={8} />
+              <rect className="plate" x={l.mx - 65} y={l.my - 17} width={130} height={34} rx={8} />
               <text className="amount" x={l.mx} y={l.my + 7}>
                 <Decode text={gone ? "Cleared" : money(v, true)} />
               </text>

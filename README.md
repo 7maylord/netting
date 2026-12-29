@@ -42,27 +42,27 @@ One trade, in two parts.
 
 ### Buying together
 
-Ada sells rice at $42 a bag from 50,000 bags, and at $40 from 150,000. Chidi needs 100,000 bags. Two more shops, Bola and Ngozi, join with 60,000 bags between them.
+Ada sells rice at $42 a bag from 1,000 bags, and at $40 from 3,000. Chidi needs 2,000 bags. Two more shops, Bola and Ngozi, join with 1,200 bags between them.
 
-| Chidi's 100,000 bags | Price a bag | Chidi owes Ada |
+| Chidi's 2,000 bags | Price a bag | Chidi owes Ada |
 |---|---|---|
-| Alone | $42 | $4,200,000 |
-| Together with Bola and Ngozi | $40 | $4,000,000 |
+| Alone | $42 | $84,000 |
+| Together with Bola and Ngozi | $40 | $80,000 |
 
-Chidi saves $200,000 and gets 30 days to pay. Bola and Ngozi pay $40 a bag too. No shop sees what the others ordered. Ada can read the orders once the pool succeeds, to deliver them. Everyone else learns only that three shops joined and that the $40 level was reached.
+Chidi saves $4,000 and gets 30 days to pay. Bola and Ngozi pay $40 a bag too. No shop sees what the others ordered. Ada can read the orders once the pool succeeds, to deliver them. Everyone else learns only that three shops joined and that the $40 level was reached.
 
 ### Clearing the circle
 
-Chidi's $4,000,000 is the first of three debts that go in a circle.
+Chidi's $80,000 is the first of three debts that go in a circle.
 
 | Invoice | Before | After clearing |
 |---|---|---|
-| Chidi owes Ada | $4,000,000 | $1,500,000 |
-| Ada owes Musa | $3,000,000 | $500,000 |
-| Musa owes Chidi | $2,500,000 | $0 |
-| **Total** | **$9,500,000** | **$2,000,000** |
+| Chidi owes Ada | $80,000 | $30,000 |
+| Ada owes Musa | $60,000 | $10,000 |
+| Musa owes Chidi | $50,000 | $0 |
+| **Total** | **$190,000** | **$40,000** |
 
-The smallest debt, $2.5m, comes off all three invoices. $7.5m of debt is gone, and no money moved.
+The smallest debt, $50,000, comes off all three invoices. $150,000 of debt is gone, and no money moved.
 
 ## Where the financing comes from
 
@@ -189,18 +189,12 @@ Both need `CLEARER_PRIVATE_KEY`, to open the codes. On GitHub, the `clearing bot
 
 The contract tests cover who can decrypt what, that a false loop takes nothing, that clearing never changes a net position, and that the largest loop and the largest payment fit in Zama's compute limits.
 
-## Limits today
-
-- Testnet and test money only. The contracts have not had an outside audit.
-- Netting does not enforce debts, handle disputes, or charge interest or late fees.
-- There is one currency. Naira amounts in the app are converted for display.
-- It clears short loops first, one at a time. It does not search for the best result across the whole network.
-- The bot cannot see that an invoice is already at zero, so it can sometimes spend gas on a loop that clears nothing.
-- Your wallet must sign with one plain key. Smart accounts and passkeys do not work yet.
-- One wallet pays everyone's gas, with a limit for each server. That is enough for test money, not for real money.
-
 ## What comes next
 
 1. **Early payment.** Let a funder pay a supplier early against a private invoice, reading only the invoices it is shown.
 2. **Less trust in our server.** Spread gas payments and loop finding over several operators, so that no single one could link a firm's wallets.
 3. **Mainnet,** with a real confidential stablecoin and an outside audit.
+
+## License
+
+MIT. You are free to use, change and share this code.
