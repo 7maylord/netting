@@ -38,6 +38,23 @@ Each firm has a private account that holds a confidential stablecoin (ERC-7984).
 
 ## Example
 
+One trade, in two parts.
+
+### Buying together
+
+Ada sells rice at $42 a bag from 50,000 bags, and at $40 from 150,000. Chidi needs 100,000 bags. Two more shops, Bola and Ngozi, join with 60,000 bags between them.
+
+| Chidi's 100,000 bags | Price a bag | Chidi owes Ada |
+|---|---|---|
+| Alone | $42 | $4,200,000 |
+| Together with Bola and Ngozi | $40 | $4,000,000 |
+
+Chidi saves $200,000 and gets 30 days to pay. Bola and Ngozi pay $40 a bag too. No shop sees what the others ordered. Ada can read the orders once the pool succeeds, to deliver them. Everyone else learns only that three shops joined and that the $40 level was reached.
+
+### Clearing the circle
+
+Chidi's $4,000,000 is the first of three debts that go in a circle.
+
 | Invoice | Before | After clearing |
 |---|---|---|
 | Chidi owes Ada | $4,000,000 | $1,500,000 |
