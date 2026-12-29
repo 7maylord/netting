@@ -456,8 +456,7 @@ h3 {
 .input.big,
 .rung,
 .clock,
-.example .amount,
-.figures-table td {
+.example .amount {
   font-variant-numeric: tabular-nums;
 }
 /* the one amount a page is about */
@@ -624,7 +623,7 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   gap: var(--s-8);
   min-height: 28px; /* with or without a status, so that cards next to each other start level */
 }
-.panel > h3 + p {
+:is(.panel, .example-text) > h3 + p {
   margin-top: calc(-1 * var(--s-8)); /* a heading is closer to its own text than to the rest */
 }
 .panel > :is(.btn, .linkish),
@@ -1468,16 +1467,24 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 
 /* ---------------------------------------------------------------- landing */
 
-.hero,
 .split {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: var(--s-48);
 }
+/* the words stand on the two things that Netting does, and those are as large as each other */
 .hero {
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: var(--s-32) var(--gap);
   padding: var(--s-48) 0;
   isolation: isolate;
+}
+.hero h1,
+.hero .copy {
+  position: relative;
+  align-self: end;
 }
 .hero h1 {
   font-family: var(--font-display);
@@ -1508,16 +1515,13 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   }
 }
 .copy {
-  position: relative;
   display: grid;
   align-content: start;
   justify-items: start;
   gap: var(--s-16);
 }
 /* keeps the moving background off the words */
-.hero .copy {
-  gap: var(--s-24);
-}
+.hero h1::before,
 .hero .copy::before {
   content: "";
   position: absolute;
@@ -1530,9 +1534,6 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   .hero {
     min-height: min(100dvh - 100px, 980px); /* room above and below for the travelling amounts */
   }
-}
-.hero .lede {
-  max-width: 58ch;
 }
 .band {
   padding: var(--section) 0;
@@ -1639,16 +1640,28 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   }
 }
 .example {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: var(--gap) var(--s-32);
-  align-items: center;
+  container-type: inline-size; /* its words stand next to the drawing where the card is wide enough */
 }
-.example-graph {
+.example-in {
   display: grid;
-  gap: var(--s-12);
+  gap: var(--s-16) var(--s-24);
+  align-items: center;
+  justify-items: center;
+}
+@container (min-width: 500px) {
+  .example-in {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+.example-text {
+  align-self: start; /* the two cards start level */
+  width: 100%;
+  display: grid;
+  gap: var(--s-16);
 }
 .example svg {
   width: 100%;
+  max-width: 480px;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1685,8 +1698,45 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   stroke: var(--cotton-dim);
   stroke-dasharray: 3 7;
 }
-.example rect {
+.example .plate {
   fill: var(--indigo-800);
+}
+/* the group buy: a shop's thread draws its order into the bar */
+.example .join {
+  cursor: pointer;
+}
+.example .join:hover .halo {
+  stroke: var(--kola);
+}
+.example .track {
+  fill: var(--fill);
+}
+.example .order {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: part-in 0.5s 0.3s var(--ease) backwards;
+}
+.example .thread {
+  fill: none;
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  animation: draw 0.5s var(--ease) backwards;
+}
+.example .level path {
+  stroke: var(--cotton-dim);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.example .level.on path {
+  stroke: var(--cotton);
+}
+.example .level .amount {
+  fill: var(--cotton-dim);
+  transition: fill 0.3s 0.5s;
+}
+.example .level.on .amount {
+  fill: var(--moss);
+  font-weight: 600;
 }
 .example text {
   fill: var(--cotton);
@@ -1701,41 +1751,15 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
   fill: var(--cotton-dim);
   font-weight: 400;
 }
-.figures-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.figures-table caption {
-  text-align: left;
-  padding-bottom: var(--s-8);
-  color: var(--text-dim);
-}
-.figures-table th,
-.figures-table td {
-  padding: var(--s-12) 0 var(--s-12) var(--s-8);
-  border-bottom: 1px solid var(--line);
-  text-align: right;
-  font-weight: 400;
-}
-.figures-table th:first-child {
-  padding-left: 0;
-  text-align: left;
-}
-.figures-table thead th {
-  color: var(--text-dim);
-  font-size: var(--t-14);
-}
-.figures-table tfoot th,
-.figures-table tfoot td {
-  padding-bottom: 0;
-  border: 0;
-  font-weight: 600;
-}
 @media (max-width: 1100px) {
-  .hero,
   .split {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s-32);
+  }
+}
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 700px) {

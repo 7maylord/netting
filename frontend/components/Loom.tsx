@@ -2,9 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { DEBTS, LEAST } from "@/lib/example";
 import { money } from "@/lib/format";
 
-const AMOUNTS = [4_000_000n, 3_000_000n, 2_500_000n, 1_500_000n, 500_000n].map((n) => n * 1_000_000n); // the landing page example
+const AMOUNTS = DEBTS.flatMap((d) => [d.owed, d.owed - LEAST]).filter(Boolean); // before and after clearing
 const noise = (a: number, b: number) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
 
 /**
@@ -30,6 +31,9 @@ export default function Loom() {
     /** Where the travelling amounts stop: the bottom of the landing page's hero, or 0 when it is out of view. */
     const heroEnd = () => (landing ? Math.max(0, document.querySelector(".hero")?.getBoundingClientRect().bottom ?? 0) : 0);
 
+    /** From here down the amounts stay sealed: the example cards would cut them off. */
+    const cards = () => document.querySelector(".example")?.getBoundingClientRect().top ?? 0;
+
     const size = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth;
@@ -49,7 +53,7 @@ export default function Loom() {
     const draw = (now: number) => {
       ctx.clearRect(0, 0, w, h);
       ctx.lineWidth = 1;
-      const bottom = heroEnd();
+      const bottom = heroEnd(), top = bottom && cards();
       ctx.font = `500 12px ${font}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -72,7 +76,7 @@ export default function Loom() {
           const y = ((j * 130 + noise(i, 1) * 130 + (reduce ? 0 : (now / 1000) * speed)) % lane) - 30;
           const shown = Math.min(1, (bottom - y) / 80);
           if (y > end || shown <= 0) continue;
-          const open = Math.min(1, near(x, y) * 2.2);
+          const open = Math.min(1, near(x, y) * 2.2) * Math.min(1, Math.max(0, (top - y) / 40));
           ctx.fillStyle = `rgba(140,151,214,${0.3 * shown * (1 - open)})`;
           ctx.fillRect(x - 1.5 + bend(x, y), y - 7, 3, 14);
           if (open < 0.05) continue;

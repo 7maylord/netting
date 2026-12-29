@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import LoopExample from "@/components/LoopExample";
+import PoolExample from "@/components/PoolExample";
 import Step from "@/components/Step";
 import Veil from "@/components/Veil";
 import { useNet } from "@/lib/net";
@@ -12,7 +13,7 @@ const STEPS = [
     art: "pool",
     href: "/market",
     title: "Buy together",
-    text: "Shops join a supplier's pool with private order sizes. The contract checks the total against the supplier's price tiers and shows only which tier was reached.",
+    text: "Small orders cost more. So shops join a supplier's pool with encrypted orders, and all pay the price they reach together. No shop sees what the others ordered.",
     go: "Browse group buys",
   },
   {
@@ -38,11 +39,11 @@ export default function Home() {
   return (
     <>
       <section className="hero rise">
+        <h1>Buy cheaper together and clear debts, without showing <span className="dyed">your books</span></h1>
         <div className="copy">
-          <h1>Clear invoices that cancel out, without showing <span className="dyed">your books</span></h1>
           <p className="lede">
-            Netting is private trade financing for small firms. Buy stock together on supplier credit, clear debts that go in a circle, and pay what is
-            left. Only the two firms on an invoice can see whose it is and read the amount.
+            Netting is private trade financing for small firms. Buy stock together on supplier credit, let debts that go in a circle cancel out, and pay
+            what is left. Nobody else sees the amounts, or who you trade with.
           </p>
           <div className="row">
             {live && !me ? (
@@ -59,6 +60,7 @@ export default function Home() {
             </Link>
           </div>
         </div>
+        <PoolExample />
         <LoopExample />
       </section>
 

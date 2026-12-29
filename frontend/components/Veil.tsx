@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { DEBTS, LEAST, ORDERS, TIERS } from "@/lib/example";
 import Sealed from "./Sealed";
 
-const M = 1_000_000n;
+const bags = (v: bigint) => `${v.toLocaleString("en-US")} bags`;
 const SEATS = [
   { key: "chidi", label: "Chidi (owes Ada)" },
   { key: "ada", label: "Ada (supplier)" },
@@ -15,23 +16,23 @@ type Seat = (typeof SEATS)[number]["key"];
 
 const WALLETS = "0x5e…a1 → 0x2b…07";
 const ROWS: { what: string; value: bigint | string | Record<Seat, string>; who: Seat[] | "all" | "none"; note: string; fmt?: (v: bigint) => string }[] = [
-  { what: "Chidi's invoice to Ada", value: 4_000_000n * M, who: ["chidi", "ada"], note: "Only the two firms on the invoice." },
+  { what: "Chidi's invoice to Ada", value: DEBTS[0].owed, who: ["chidi", "ada"], note: "Only the two firms on the invoice." },
   {
     what: "Chidi's order in the rice pool",
-    value: 400n,
+    value: ORDERS.Chidi,
     who: ["chidi", "ada"],
     note: "Ada sees it only after the pool succeeds, because she must deliver.",
-    fmt: (v) => `${v} bags`,
+    fmt: bags,
   },
-  { what: "Pool total", value: 1050n, who: "none", note: "Nobody. Not even Ada.", fmt: (v) => `${v} bags` },
-  { what: "Tier reached", value: "1,000-bag price", who: "all", note: "Made public when the pool closes." },
+  { what: "Pool total", value: Object.values(ORDERS).reduce((t, v) => t + v), who: "none", note: "Nobody. Not even Ada.", fmt: bags },
+  { what: "Tier reached", value: `${TIERS.at(-1)!.from.toLocaleString("en-US")}-bag price`, who: "all", note: "Made public when the pool closes." },
   {
     what: "Who owes whom",
     value: { chidi: "Chidi → Ada", ada: "Chidi → Ada", musa: "Chidi → Ada", stranger: WALLETS, bot: "Code 71 → code 35" },
     who: "all",
     note: "Musa can work it out, as the third firm in their loop. Everyone else sees two wallets, and the bot two code numbers.",
   },
-  { what: "Chidi's payment to Ada", value: 1_500_000n * M, who: ["chidi", "ada"], note: "Everyone else sees that an invoice was paid, not by whom or how much." },
+  { what: "Chidi's payment to Ada", value: DEBTS[0].owed - LEAST, who: ["chidi", "ada"], note: "Everyone else sees that an invoice was paid, not by whom or how much." },
 ];
 
 /** Choose a seat; each row is either readable from that seat or stays dyed over. */

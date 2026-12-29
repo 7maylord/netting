@@ -1,5 +1,5 @@
-import { TOKEN_SYMBOL } from "./env";
-import { BASE, convert, curSign, shownCur } from "./fx";
+import { BASE, TOKEN_SYMBOL } from "./env";
+import { convert, curSign, shownCur } from "./fx";
 
 export const DECIMALS = 6n;
 const ONE = 10n ** DECIMALS;

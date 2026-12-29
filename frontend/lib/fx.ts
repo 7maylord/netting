@@ -1,14 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { TOKEN_SYMBOL } from "./env";
+import { BASE, type Cur } from "./env";
 
 /**
  * Which currency amounts are shown in. Amounts on chain are in the pay token: USDC live
  * (cUSDCMock), naira in the demo (cNGN). With a live USDC/NGN rate, any amount can be shown in
  * the other currency. Inputs stay in the token, because that is what goes on chain.
  */
-export type Cur = "USD" | "NGN";
-// ponytail: the token's currency is read from its symbol (cUSDC -> USD, else NGN); add an env var for a third token
-export const BASE: Cur = /usd/i.test(TOKEN_SYMBOL) ? "USD" : "NGN";
 const KEY = "netting.currency";
 
 export type Fx = { shown: Cur; ngnPerUsd: number | null; at: number | null };
