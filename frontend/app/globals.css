@@ -1563,6 +1563,66 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
 .moves p {
   max-width: 60ch;
 }
+/* how it stays private: a name, the words, and what goes in and comes out */
+.moves.private li {
+  grid-row: span 3;
+  grid-template-columns: minmax(0, 1fr);
+}
+.turns {
+  width: min(100%, 380px);
+  display: flex;
+  align-items: center;
+  gap: var(--s-12);
+  padding: var(--s-12) var(--s-16);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  font-size: var(--t-14);
+}
+.turns > :first-child {
+  flex: none;
+}
+.arrow {
+  position: relative;
+  flex: 1;
+  min-width: var(--s-16);
+  border-top: 1px solid var(--text-dim);
+}
+.arrow::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--text-dim);
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+/* cards in one line are as tall as each other, with the link at the bottom */
+.band > .grid-2 {
+  align-items: stretch;
+}
+.band > :is(.grid-2, .row) {
+  padding-top: var(--s-32);
+}
+.grid-2.audiences {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.panel.audience {
+  grid-template-rows: auto 1fr;
+}
+.audience > a {
+  justify-self: start;
+}
+.points {
+  display: grid;
+  align-content: start;
+  gap: var(--s-8);
+  padding-left: 1.2em;
+  list-style: disc;
+  color: var(--text-2);
+}
 .step-art {
   width: min(100%, 300px);
   overflow: visible;
@@ -1756,9 +1816,28 @@ body:has(.shuttle.run) main button:is(.btn, .linkish) {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s-32);
   }
+  .moves.private {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .moves.private li + li {
+    padding-top: var(--s-16);
+  }
+}
+/* three columns are too narrow for the strip, so it stands next to its words */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .moves.private li {
+    grid-row: span 2;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    column-gap: var(--gap);
+  }
+  .turns {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+  }
 }
 @media (max-width: 900px) {
-  .hero {
+  .hero,
+  .grid-2.audiences {
     grid-template-columns: minmax(0, 1fr);
   }
 }
